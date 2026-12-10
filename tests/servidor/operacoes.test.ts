@@ -1,0 +1,121 @@
+import { abrirDb } from "@/db/cliente";
+import * as s from "@/db/schema";
+import { listarApelidos, listarMarcas, listarSimulacoes, registrarSync, ultimaSync } from "@/db/repositorio";
+import type { FontePluggy } from "@/pluggy/fonte";
+import { fazerAtualizar, fazerCriarSimulacao, fazerSalvarMovimento } from "@/servidor/operacoes";
+import { inserirTransacoes } from "../ajuda/db";
+
+function fonte(atrasoMs = 0): { fonte: FontePluggy; chamadas: () => number } {
+  let n = 0;
+  const espera = () => new Promise((r) => setTimeout(r, atrasoMs));
+  return {
+    chamadas: () => n,
+    fonte: {
+      item: async () => {
+        n++;
+        await espera();
+        return { status: "UPDATED", consentExpiraEm: null };
+      },
+      contas: async () => [],
+      transacoes: async () => [],
+      faturas: async () => [],
+    },
+  };
+}
+
+describe("fazerAtualizar", () => {
+  it("não sincroniza se a última sync ok tem menos de 1 h", async () => {
+    const db = abrirDb(":memory:");
+    registrarSync(db, true, null);
+    const f = fonte();
+    expect(await fazerAtualizar(db, () => f.fonte, new Date(Date.now() + 30 * 60_000), { forcar: false })).toBe("recente");
+    expect(f.chamadas()).toBe(0);
+  });
+  it("sincroniza se passou de 1 h ou se forçado", async () => {
+    const db = abrirDb(":memory:");
+    registrarSync(db, true, null);
+    const f = fonte();
+    expect(await fazerAtualizar(db, () => f.fonte, new Date(Date.now() + 2 * 3_600_000), { forcar: false })).toBe("ok");
+    expect(await fazerAtualizar(db, () => f.fonte, new Date(), { forcar: true })).toBe("ok");
+    expect(f.chamadas()).toBe(2);
+  });
+  it("Pluggy lenta: desiste no limite sem lançar", async () => {
+    const db = abrirDb(":memory:");
+    const f = fonte(400);
+    const t0 = Date.now();
+    expect(await fazerAtualizar(db, () => f.fonte, new Date(), { forcar: true, limiteMs: 50 })).toBe("demorou");
+    expect(Date.now() - t0).toBeLessThan(300);
+  });
+  it("erro na Pluggy não lança e fica registrado", async () => {
+    const db = abrirDb(":memory:");
+    const quebrada: FontePluggy = { ...fonte().fonte, item: async () => { throw new Error("fora do ar"); } };
+    expect(await fazerAtualizar(db, () => quebrada, new Date(), { forcar: true })).toBe("erro");
+    expect(ultimaSync(db)).toMatchObject({ ok: false, mensagem: "fora do ar" });
+  });
+});
+
+describe("fazerSalvarMovimento", () => {
+  const pix = { id: "m1", origem: "nubank_conta", data: "2026-12-06", valor: 9397, descricao: "Transferência enviada pelo Pix|AURORA INSTITUICAO", categoriaPluggy: "Services" };
+
+  it("nome cria apelido para o destinatário; marca vale só para a transação", () => {
+    const db = abrirDb(":memory:");
+    inserirTransacoes(db, [pix]);
+    fazerSalvarMovimento(db, { txId: "m1", nome: "  Shopee  ", categoria: "Casa", marca: "atipico" });
+    expect(listarApelidos(db)).toContainEqual({ chave: "aurora instituicao", nome: "Shopee", categoria: "Casa" });
+    expect(listarMarcas(db).get("m1")).toBe("atipico");
+  });
+  it("sem nome e mesma categoria não cria apelido", () => {
+    const db = abrirDb(":memory:");
+    inserirTransacoes(db, [pix]);
+    fazerSalvarMovimento(db, { txId: "m1", nome: "", categoria: "Outros", marca: null });
+    expect(listarApelidos(db)).toHaveLength(4);
+  });
+  it("sem nome e categoria nova cria apelido com o nome original", () => {
+    const db = abrirDb(":memory:");
+    inserirTransacoes(db, [pix]);
+    fazerSalvarMovimento(db, { txId: "m1", nome: "", categoria: "Casa", marca: null });
+    expect(listarApelidos(db)).toContainEqual({ chave: "aurora instituicao", nome: "AURORA INSTITUICAO", categoria: "Casa" });
+  });
+  it("descrição sem destinatário útil não vira apelido", () => {
+    const db = abrirDb(":memory:");
+    inserirTransacoes(db, [{ ...pix, id: "m3", descricao: "Compra no débito|" }]);
+    expect(() => fazerSalvarMovimento(db, { txId: "m3", nome: "Tudo", categoria: "Casa", marca: null })).toThrow();
+    expect(listarApelidos(db)).toHaveLength(4);
+  });
+  it("apelido existente é atualizado pela própria chave", () => {
+    const db = abrirDb(":memory:");
+    db.insert(s.apelidos).values({ chave: "ricardo mendes", nome: "Aluguel", categoria: "Moradia" }).run();
+    inserirTransacoes(db, [{ ...pix, id: "m2", descricao: "Transferência enviada pelo Pix|Ricardo Mendes Souza Rodrigues" }]);
+    fazerSalvarMovimento(db, { txId: "m2", nome: "Aluguel apê", categoria: "Moradia", marca: null });
+    expect(listarApelidos(db).filter((a) => a.chave.includes("ricardo"))).toEqual([{ chave: "ricardo mendes", nome: "Aluguel apê", categoria: "Moradia" }]);
+  });
+  it("nome é cortado em 30 caracteres; categoria inválida e transação inexistente rejeitam", () => {
+    const db = abrirDb(":memory:");
+    inserirTransacoes(db, [pix]);
+    fazerSalvarMovimento(db, { txId: "m1", nome: "x".repeat(50), categoria: "Casa", marca: null });
+    expect(listarApelidos(db).find((a) => a.chave === "aurora instituicao")?.nome).toHaveLength(30);
+    expect(() => fazerSalvarMovimento(db, { txId: "m1", nome: "", categoria: "Nada" as never, marca: null })).toThrow();
+    expect(() => fazerSalvarMovimento(db, { txId: "zz", nome: "", categoria: "Casa", marca: null })).toThrow();
+  });
+});
+
+describe("fazerCriarSimulacao", () => {
+  it("cria com valor em texto", () => {
+    const db = abrirDb(":memory:");
+    fazerCriarSimulacao(db, { nome: "Shopee", valor: "600,00", parcelas: 6 });
+    expect(listarSimulacoes(db)).toMatchObject([{ nome: "Shopee", total: 60000, parcelas: 6 }]);
+  });
+  it("nome vazio vira 'Compra simulada'", () => {
+    const db = abrirDb(":memory:");
+    fazerCriarSimulacao(db, { nome: " ", valor: "100", parcelas: 1 });
+    expect(listarSimulacoes(db)[0].nome).toBe("Compra simulada");
+  });
+  it.each([
+    ["abc", 6],
+    ["0", 6],
+    ["100", 7],
+    ["100", 0],
+  ])("rejeita valor %s / parcelas %i", (valor, parcelas) => {
+    expect(() => fazerCriarSimulacao(abrirDb(":memory:"), { nome: "x", valor, parcelas })).toThrow();
+  });
+});

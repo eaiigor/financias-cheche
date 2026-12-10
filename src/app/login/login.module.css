@@ -1,0 +1,26 @@
+.pagina {
+  min-height: 100dvh; display: grid; place-items: center; padding: 16px;
+  background: linear-gradient(160deg, #3a0a78 0%, #6a17c9 55%, #7a1fd1 100%);
+}
+.cartao {
+  width: 100%; max-width: 340px; display: flex; flex-direction: column; gap: 12px;
+  background: var(--card); border-radius: 22px; padding: 28px 24px; box-shadow: 0 18px 40px rgba(20, 0, 50, .35);
+  animation: entra .35s ease both;
+}
+.logo {
+  width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; padding: 4px;
+  background: radial-gradient(90% 90% at 100% 0%, #ff8a1f 0%, rgba(255, 138, 31, 0) 60%), linear-gradient(140deg, #4d0c9c, #7a1fd1);
+}
+.titulo { margin: 4px 0 0; font-size: 24px; font-weight: 800; letter-spacing: -.03em; }
+.sub { margin: 0 0 8px; color: var(--mut); }
+.campo {
+  font: inherit; font-size: 16px; padding: 12px 14px; border-radius: 14px;
+  border: 1px solid var(--lin); background: var(--bg); color: var(--tx);
+}
+.campo:focus { outline: 2px solid var(--ac); outline-offset: 1px; }
+.botao {
+  font: inherit; font-weight: 600; padding: 13px; border-radius: 14px; border: 0;
+  background: #7a1fd1; color: #fff; cursor: pointer; transition: opacity 150ms;
+}
+.botao:disabled { opacity: .6; }
+.erro { margin: 0; color: var(--al); font-size: 14px; }

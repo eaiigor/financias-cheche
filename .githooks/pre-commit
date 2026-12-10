@@ -1,0 +1,4 @@
+#!/bin/sh
+# Bloqueia o commit se aparecer algum termo de .privado/termos.txt.
+export PATH="/c/Program Files/nodejs:$PATH"
+exec node scripts/verificar-privacidade.mjs

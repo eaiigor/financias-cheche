@@ -1,0 +1,17 @@
+node_modules/
+.next/
+.env
+.env.*
+!.env.example
+data/
+*.db
+*.db-*
+credenciais.txt
+.superpowers/
+next-env.d.ts
+*.tsbuildinfo
+
+# Termos da trava de privacidade e documentos com dados reais (ficam só no PC)
+.privado/
+docs/superpowers/
+app-financas.md

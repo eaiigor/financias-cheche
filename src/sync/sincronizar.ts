@@ -1,0 +1,59 @@
+import type { Db } from "@/db/cliente";
+import { registrarSync, salvarConsentimento, temTransacoes } from "@/db/repositorio";
+import * as s from "@/db/schema";
+import type { FaturaRow, Transacao } from "@/dominio/tipos";
+import { hojeSP, somarDias } from "@/lib/datas";
+import type { FontePluggy } from "@/pluggy/fonte";
+import { mapearConta, mapearFatura, mapearTransacao } from "@/pluggy/mapear";
+
+const JANELA_PRIMEIRA_SYNC = 365;
+const JANELA_SYNC = 45;
+
+export async function sincronizar(
+  db: Db,
+  fonte: FontePluggy,
+  agora: Date,
+): Promise<{ contas: number; transacoes: number; faturas: number }> {
+  try {
+    // Busca tudo antes de gravar: uma falha no meio não deixa o banco pela metade.
+    const desde = somarDias(hojeSP(agora), -(temTransacoes(db) ? JANELA_SYNC : JANELA_PRIMEIRA_SYNC));
+    const item = await fonte.item();
+    const contas = (await fonte.contas()).map((c) => mapearConta(c, agora));
+    const transacoes: Transacao[] = [];
+    const faturas: FaturaRow[] = [];
+    for (const conta of contas) {
+      for (const t of await fonte.transacoes(conta.id, desde)) transacoes.push(mapearTransacao(t, conta));
+      if (conta.tipo === "CREDIT") faturas.push(...(await fonte.faturas(conta.id)).map(mapearFatura));
+    }
+
+    db.transaction((tx) => {
+      for (const c of contas) {
+        tx.insert(s.contas).values(c).onConflictDoUpdate({ target: s.contas.id, set: c }).run();
+      }
+      for (const t of transacoes) {
+        const linha = {
+          id: t.id,
+          contaId: t.contaId,
+          origem: t.origem,
+          data: t.data,
+          descricao: t.descricao,
+          valor: t.valor,
+          categoriaPluggy: t.categoriaPluggy,
+          parcelaAtual: t.parcela?.atual ?? null,
+          parcelaTotal: t.parcela?.total ?? null,
+        };
+        tx.insert(s.transacoes).values(linha).onConflictDoUpdate({ target: s.transacoes.id, set: linha }).run();
+      }
+      for (const f of faturas) {
+        tx.insert(s.faturas).values(f).onConflictDoUpdate({ target: s.faturas.id, set: f }).run();
+      }
+    });
+
+    if (item.consentExpiraEm) salvarConsentimento(db, item.consentExpiraEm);
+    registrarSync(db, true, null);
+    return { contas: contas.length, transacoes: transacoes.length, faturas: faturas.length };
+  } catch (e) {
+    registrarSync(db, false, e instanceof Error ? e.message : String(e));
+    throw e;
+  }
+}
