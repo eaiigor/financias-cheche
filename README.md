@@ -1,60 +1,112 @@
 # Financias do Cheché
 
-App de finanças pessoais que junta a conta e o cartão (Itaú + Nubank, via [Meu Pluggy](https://meu.pluggy.ai)) e responde às perguntas do dia a dia: quanto tenho agora, quanto vai ficar depois do salário, quanto vem de fatura nos próximos meses e para onde foi o dinheiro.
+Um app simples para eu saber, de verdade, para onde vai o meu dinheiro.
 
-**▶ Demonstração ao vivo (dados fictícios): https://financias.igorlima.dev**
+**[Abrir a demonstração →](https://financias.igorlima.dev)** (dados fictícios, pode mexer à vontade)
 
-- **Hoje**: saldo, fatura aberta, limite, ritmo de gastos do mês e as contas fixas (pagas, parciais e pendentes). A chave **Com o salário do dia 20** mostra o balancete depois da 2ª parte do salário.
-- **Gastos**: categorias do mês e as movimentações. Dar um nome a um destinatário (o Pix do dono do apartamento → Aluguel) vale para todas as movimentações dele; dá para marcar **Fora do comum** ou **Não é gasto**.
-- **Meses**: próximas faturas com as parcelas já previstas, **Simular compra** parcelada e o histórico de entrou × saiu.
-- **Celular**: PWA com abas que deslizam com o dedo. **PC**: layout de sistema, com menu lateral, tabela com busca e atalhos (`1` `2` `3` e `R`).
+<p align="center">
+  <img src="docs/imagens/pc-hoje.png" alt="Tela Hoje no computador" width="72%">
+  &nbsp;
+  <img src="docs/imagens/celular.png" alt="Tela Hoje no celular" width="22%">
+</p>
 
-Somente leitura: o app nunca movimenta dinheiro.
+## Por que eu fiz
 
-## Stack
+Eu não sabia quanto gastava. O salário caía, eu pagava as contas, usava o cartão no dia a dia e, quando a fatura chegava, era sempre maior do que eu imaginava.
 
-Next.js 15 (App Router, Server Actions) · React 19 · TypeScript · SQLite (better-sqlite3 + Drizzle) · Vitest.
+O app do banco mostrava uma lista enorme de compras, mas não respondia o que eu queria saber:
 
-As regras de negócio ficam em `src/dominio` (funções puras e testadas); `src/servidor` monta o painel; `src/pluggy` fala com a API e `src/sync` grava no banco.
+- Quanto vai sobrar depois que o salário cair e eu pagar as contas?
+- Quanto da próxima fatura já está comprometido com parcelas?
+- Este mês eu estou gastando mais do que o normal?
 
-## Modo demonstração
+Já tinha tentado planilha, e durava duas semanas. O problema era depender de mim para anotar tudo.
 
-Com `DEMO=1`, o app não pede login nem fala com a Pluggy: `src/demo/fonte.ts` faz o papel da Pluggy e gera ~7 meses de uma vida financeira fictícia (sempre a mesma para o mesmo dia). Esses dados passam pela mesma sincronização, regras e telas do app real. O banco fica em memória e volta ao estado original a cada 30 minutos.
+Então fiz um app que busca as informações direto do banco, sozinho, e me mostra só o que importa. Eu não preciso digitar nada, só abrir e olhar.
+
+## O que ele mostra
+
+**Hoje.** Quanto tenho na conta, quanto está a fatura e quais contas do mês já foram pagas. A chave *"Com o salário do dia 20"* faz a conta de quanto vai sobrar depois do salário e das contas.
+
+**Gastos.** Para onde foi o dinheiro em cada mês, separado por categoria. Dá para dar um nome a quem recebeu (o Pix para o dono do apartamento vira "Aluguel") e o app lembra disso nas próximas vezes.
+
+<p align="center">
+  <img src="docs/imagens/pc-gastos.png" alt="Tela Gastos no computador" width="80%">
+</p>
+
+**Meses.** As próximas faturas do cartão, já com as parcelas que vão cair. Tem um botão para simular uma compra parcelada antes de fazer, o que ajuda muito a decidir se dá para parcelar agora ou se é melhor esperar.
+
+Ele também compara o mês atual com o que eu costumo gastar e avisa quando passo do normal.
+
+No celular ele funciona como um app instalado, e as abas trocam arrastando para o lado. No computador ganha um layout de sistema, com menu lateral, tabela com busca e atalhos de teclado.
+
+## Como funciona
 
 ```
+Itaú e Nubank  →  Open Finance (Meu Pluggy)  →  app no meu PC  →  celular
+```
+
+1. Os bancos compartilham os dados pelo **Open Finance**, através do [Meu Pluggy](https://meu.pluggy.ai). É só leitura: o app consegue ver, mas nunca movimenta dinheiro.
+2. O app roda no meu computador e guarda tudo num banco **SQLite** local.
+3. No celular eu abro como app. Fora de casa, acesso pelo [Tailscale](https://tailscale.com), sem deixar nada exposto na internet.
+
+Os meus dados reais nunca saem do meu PC. A versão publicada é uma demonstração com uma vida financeira inventada.
+
+## Tecnologias
+
+- **Next.js 15** e **React 19**, com Server Actions
+- **TypeScript**
+- **SQLite** com **Drizzle**
+- **Vitest** nos testes
+- **Vercel** para a demonstração
+
+As regras de negócio (quanto sobra, faturas, ritmo de gastos) ficam em `src/dominio`, separadas da interface e cobertas por testes.
+
+## Rodar na sua máquina
+
+### Só para ver
+
+O modo demonstração não pede conta em banco nem senha:
+
+```bash
+npm install
 DEMO=1 npm run build
 DEMO=1 npm run start
 ```
 
-É assim que a versão pública roda na Vercel.
+Abre em `http://localhost:3000`. No Windows, rode no Git Bash (ou use `set DEMO=1` no cmd).
 
-## Rodar com os seus dados
+Por trás, `src/demo/fonte.ts` faz o papel do banco e gera uns sete meses de movimentações fictícias. Elas passam pelas mesmas regras e telas do app real. O que você mudar na demo volta ao normal em 30 minutos.
+
+### Com os seus dados
+
+<details>
+<summary>Passo a passo</summary>
 
 1. `npm install`
-2. Credenciais: `npx tsx scripts/importar-credenciais.ts` lê o `credenciais.txt` e cria o `.env` (sem mostrar os valores). Depois disso o `credenciais.txt` pode ser apagado.
-3. Falta o `PLUGGY_ITEM_ID`: em https://dashboard.pluggy.ai → sua aplicação → **Demo** → **Connect Account** → conector **MeuPluggy** → autorizar. O Meu Pluggy cria **um item por banco**: com dois bancos, coloque os dois IDs separados por vírgula (`PLUGGY_ITEM_ID=id-1,id-2`).
-4. Senha do app: `npm run definir-senha -- <sua senha>` (grava só o hash no `.env`).
-5. `npm run build` e `npm run start`. O app fica em `http://localhost:3000`.
+2. Crie o `.env` a partir do `.env.example` com as credenciais da sua aplicação no [dashboard da Pluggy](https://dashboard.pluggy.ai). O script `npx tsx scripts/importar-credenciais.ts` lê um `credenciais.txt` e monta o `.env` sem mostrar os valores.
+3. Em **Demo → Connect Account → MeuPluggy**, conecte os seus bancos e coloque os IDs em `PLUGGY_ITEM_ID` (um por banco, separados por vírgula).
+4. Defina a senha do app: `npm run definir-senha -- <sua senha>` (só o hash vai para o `.env`).
+5. `npm run build` e `npm run start`.
 
-No Windows, o `Abrir Financias.cmd` faz tudo isso: instala, refaz o build quando o código muda, abre o navegador e desliga o app quando a janela é fechada.
+No Windows, o `Abrir Financias.cmd` faz tudo isso com dois cliques: instala, refaz o build quando o código muda, abre o navegador e desliga o app quando você fecha a janela.
 
-Os dados reais ficam só na máquina (`data/`, `.env`), fora do git. Para acessar de fora de casa sem expor o app na internet, use o [Tailscale](https://tailscale.com).
+O app sincroniza sozinho ao abrir (se a última atualização tiver mais de 1 hora). O botão ↻ ou `npm run sync` forçam na hora.
 
-### Atualização dos dados
+</details>
 
-- Ao abrir o app, ele sincroniza com a Pluggy se a última atualização tem mais de 1 hora. Se a Pluggy demorar, abre com os dados salvos em até ~6 s.
-- O botão ↻ força uma atualização; `npm run sync` faz o mesmo pelo terminal.
+## Privacidade no código
 
-## Privacidade no git
+Como o repositório é público, existe uma trava antes de cada commit: se aparecer algum nome ou valor real, o commit é bloqueado. A lista do que procurar fica em `.privado/termos.txt`, que não vai para o git.
 
-Um gancho de pre-commit (`.githooks/pre-commit`) bloqueia o commit se aparecer algum termo listado em `.privado/termos.txt` (nomes e valores reais; o arquivo é ignorado pelo git). Para ativar num clone novo:
+Para ativar num clone novo:
 
-```
+```bash
 git config core.hooksPath .githooks
 ```
 
-`node scripts/verificar-privacidade.mjs --tudo` confere o repositório inteiro.
-
 ## Testes
 
-`npm test`
+```bash
+npm test
+```
