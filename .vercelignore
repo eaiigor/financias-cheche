@@ -1,0 +1,11 @@
+# Nunca enviar à Vercel (proteção extra: o deploy vem do GitHub, que já não tem nada disso)
+.env
+.env.*
+data/
+.privado/
+docs/
+app-financas.md
+credenciais.txt
+*.db
+*.db-*
+*.bundle
