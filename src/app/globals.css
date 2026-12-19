@@ -100,6 +100,21 @@ main{overflow-x:clip}
 .sim-chip i{width:8px;height:8px;border-radius:50%;background:var(--lj)}
 .sim-chip button{border:0;background:rgba(0,0,0,.08);color:var(--tx);width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:10px}
 .sim-txt{color:var(--lj);font-weight:600}
+.botoes-sim{display:flex;gap:8px}.botoes-sim .btn-sim{flex:1}
+.btn-sim.ant{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,var(--card))}
+.sim-chip.ant{background:color-mix(in srgb,var(--ok) 14%,var(--card))}.sim-chip.ant i{background:var(--ok)}
+.ant-txt{color:var(--ok);font-weight:600}
+.pilha i.ant{background:repeating-linear-gradient(45deg,var(--ok) 0 5px,color-mix(in srgb,var(--ok) 55%,#fff) 5px 10px)}
+.compras-ant{display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;margin-bottom:12px}
+.compra-ant{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;border:1px solid var(--lin);background:var(--card);color:var(--tx);border-radius:12px;padding:10px 12px;cursor:pointer;font:inherit;font-size:14px}
+.compra-ant>span{display:flex;flex-direction:column;gap:2px;min-width:0}
+.compra-ant.on{border-color:var(--ok);box-shadow:0 0 0 1px var(--ok)}
+.compra-ant>span{flex:1}
+.compra-ant .marca{flex:none;width:20px;height:20px;border-radius:6px;border:1.5px solid var(--lin);display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:700;color:#fff}
+.compra-ant.on .marca{background:var(--ok);border-color:var(--ok)}
+.compra-ant:disabled{opacity:.5;cursor:not-allowed}
+.compra-ant:disabled .marca{background:var(--lin);color:var(--mut,#888)}
+.btn-sim:disabled{opacity:.5;cursor:not-allowed;filter:none}
 .pilha{display:flex;height:7px;border-radius:4px;background:var(--lin);overflow:hidden;margin-top:6px}
 .pilha i{display:block;height:100%;background:var(--ac);transition:width .6s ease}
 .pilha i.sim{background:repeating-linear-gradient(45deg,var(--lj) 0 5px,#ffb066 5px 10px)}

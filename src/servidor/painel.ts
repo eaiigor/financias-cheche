@@ -1,5 +1,6 @@
 import type { Db } from "@/db/cliente";
 import {
+  listarAntecipacoesSim,
   listarApelidos,
   listarBancosAtualizados,
   listarContas,
@@ -10,7 +11,10 @@ import {
   ultimaSyncOk,
 } from "@/db/repositorio";
 import {
+  comprasParceladas,
   diasDoCartao,
+  inicioDasProximas,
+  type CompraParcelada,
   proximasFaturas,
   ultimaFatura,
   type FaturaCalc,
@@ -62,6 +66,10 @@ export interface Painel {
   gastos: Record<string, GastosMes>;
   proximas: { lista: ProximaFatura[]; tipica: number; ultimas: { vence: string; total: number }[] };
   simulacoes: Simulacao[];
+  /** Compras parceladas que dá para antecipar (parcelas depois da fatura aberta). */
+  compras: CompraParcelada[];
+  /** Antecipações simuladas: o que entraria na fatura aberta. */
+  antecipacoes: { chave: string; nome: string; valor: number; desconto: number | null }[];
   apelidos: Apelido[];
 }
 
@@ -81,9 +89,15 @@ export function montarPainel(db: Db, agora: Date): Painel {
 
   const saldo = contas.filter((c) => c.origem === "nubank_conta").reduce((s, c) => s + c.saldo, 0);
   const cartaoConta = contas.find((c) => c.tipo === "CREDIT");
-  const proximas = proximasFaturas(txs, sims, faturas, dias, hoje);
+  const compras = comprasParceladas(txs, inicioDasProximas(hoje, dias));
+  const antecipacoesSim = listarAntecipacoesSim(db);
+  const antecipacoes = antecipacoesSim.flatMap((a) => {
+    const c = compras.find((x) => x.chave === a.chave);
+    return c ? [{ chave: a.chave, nome: c.nome, valor: c.total - (a.desconto ?? 0), desconto: a.desconto }] : [];
+  });
+  const proximas = proximasFaturas(txs, sims, faturas, dias, hoje, antecipacoesSim);
   // A primeira das próximas é a aberta, já com o que foi pago adiantado.
-  const { simulado: _s, simulacoes: _ss, acimaDoNormal: _a, ...aberta } = proximas.lista[0];
+  const { simulado: _s, simulacoes: _ss, antecipacao: _an, acimaDoNormal: _a, ...aberta } = proximas.lista[0];
   const cdm = contasDoMes(ctx);
   const ultima = ultimaFatura(faturas, txs, hoje);
   const fechadaPendente = ultima && !ultima.paga ? { vence: ultima.vence, total: ultima.total } : null;
@@ -129,6 +143,8 @@ export function montarPainel(db: Db, agora: Date): Painel {
     gastos,
     proximas,
     simulacoes: sims,
+    compras,
+    antecipacoes,
     apelidos,
   };
 }

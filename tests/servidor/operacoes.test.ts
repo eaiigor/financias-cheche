@@ -1,8 +1,8 @@
 import { abrirDb } from "@/db/cliente";
 import * as s from "@/db/schema";
-import { listarApelidos, listarMarcas, listarSimulacoes, registrarSync, ultimaSync } from "@/db/repositorio";
+import { listarAntecipacoesSim, listarApelidos, listarMarcas, listarSimulacoes, registrarSync, ultimaSync } from "@/db/repositorio";
 import type { FontePluggy } from "@/pluggy/fonte";
-import { fazerAtualizar, fazerCriarSimulacao, fazerSalvarMovimento } from "@/servidor/operacoes";
+import { fazerAtualizar, fazerCriarSimulacao, fazerSalvarMovimento, fazerSimularAntecipacao } from "@/servidor/operacoes";
 import { inserirTransacoes } from "../ajuda/db";
 
 function fonte(atrasoMs = 0): { fonte: FontePluggy; chamadas: () => number } {
@@ -117,5 +117,49 @@ describe("fazerCriarSimulacao", () => {
     ["100", 0],
   ])("rejeita valor %s / parcelas %i", (valor, parcelas) => {
     expect(() => fazerCriarSimulacao(abrirDb(":memory:"), { nome: "x", valor, parcelas })).toThrow();
+  });
+});
+
+describe("fazerSimularAntecipacao", () => {
+  const hoje = "2026-12-19";
+  const chave = "loja x|14417|12";
+  const outra = "loja y|5000|3";
+  function comCompras() {
+    const db = abrirDb(":memory:");
+    inserirTransacoes(db, [
+      { id: "p4", origem: "nubank_cartao", data: "2027-01-30", valor: 14417, descricao: "LOJA X", parcelaAtual: 4, parcelaTotal: 12 },
+      { id: "p5", origem: "nubank_cartao", data: "2027-02-28", valor: 14417, descricao: "LOJA X", parcelaAtual: 5, parcelaTotal: 12 },
+      { id: "y3", origem: "nubank_cartao", data: "2027-01-20", valor: 5000, descricao: "LOJA Y", parcelaAtual: 3, parcelaTotal: 3 },
+    ]);
+    return db;
+  }
+  it("sem valor com desconto, simula sem desconto", () => {
+    const db = comCompras();
+    fazerSimularAntecipacao(db, { chaves: [chave], valorComDesconto: "" }, hoje);
+    expect(listarAntecipacoesSim(db)).toEqual([{ chave, desconto: null }]);
+  });
+  it("com o valor que o banco cobra, guarda o desconto", () => {
+    const db = comCompras();
+    fazerSimularAntecipacao(db, { chaves: [chave], valorComDesconto: "280,00" }, hoje);
+    expect(listarAntecipacoesSim(db)).toEqual([{ chave, desconto: 834 }]);
+  });
+  it("várias de uma vez: o desconto é dividido na proporção de cada compra", () => {
+    const db = comCompras();
+    // total 288,34 + 50,00 = 338,34; cobrado 328,34 → desconto 10,00
+    fazerSimularAntecipacao(db, { chaves: [chave, outra], valorComDesconto: "328,34" }, hoje);
+    const r = listarAntecipacoesSim(db);
+    expect(r.map((a) => a.chave)).toEqual([chave, outra]);
+    expect(r[0].desconto! + r[1].desconto!).toBe(1000);
+    expect(r[0].desconto).toBe(852);
+  });
+  it("várias sem desconto", () => {
+    const db = comCompras();
+    fazerSimularAntecipacao(db, { chaves: [chave, outra], valorComDesconto: "" }, hoje);
+    expect(listarAntecipacoesSim(db)).toEqual([{ chave, desconto: null }, { chave: outra, desconto: null }]);
+  });
+  it("recusa lista vazia, compra sem parcelas futuras e valor maior que o total", () => {
+    expect(() => fazerSimularAntecipacao(comCompras(), { chaves: [], valorComDesconto: "" }, hoje)).toThrow();
+    expect(() => fazerSimularAntecipacao(comCompras(), { chaves: ["nada|1|2"], valorComDesconto: "" }, hoje)).toThrow();
+    expect(() => fazerSimularAntecipacao(comCompras(), { chaves: [chave], valorComDesconto: "300,00" }, hoje)).toThrow();
   });
 });

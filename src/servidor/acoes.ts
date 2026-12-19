@@ -1,13 +1,14 @@
 "use server";
 
-import { removerSimulacao } from "@/db/repositorio";
+import { removerAntecipacaoSim, removerSimulacao } from "@/db/repositorio";
 import { criarFonteDemo } from "@/demo/fonte";
 import { ehDemo } from "@/demo/modo";
 import type { Categoria, Marca } from "@/dominio/tipos";
+import { hojeSP } from "@/lib/datas";
 import { lerEnv } from "@/lib/env";
 import { criarFontePluggy } from "@/pluggy/fonte";
 import { pegarDb } from "./db";
-import { fazerAtualizar, fazerCriarSimulacao, fazerSalvarMovimento } from "./operacoes";
+import { fazerAtualizar, fazerCriarSimulacao, fazerSalvarMovimento, fazerSimularAntecipacao } from "./operacoes";
 import { montarPainel, type Painel } from "./painel";
 import { exigirSessao } from "./sessao";
 
@@ -34,6 +35,19 @@ export async function acaoRemoverSimulacao(id: number): Promise<Painel> {
   await exigirSessao();
   if (!Number.isInteger(id)) throw new Error("Simulação inválida");
   removerSimulacao(await pegarDb(), id);
+  return painel();
+}
+
+export async function acaoSimularAntecipacao(e: { chaves: string[]; valorComDesconto: string }): Promise<Painel> {
+  await exigirSessao();
+  const chaves = Array.isArray(e?.chaves) ? e.chaves.map(String).slice(0, 50) : [];
+  fazerSimularAntecipacao(await pegarDb(), { chaves, valorComDesconto: String(e?.valorComDesconto ?? "") }, hojeSP());
+  return painel();
+}
+
+export async function acaoRemoverAntecipacao(chave: string): Promise<Painel> {
+  await exigirSessao();
+  removerAntecipacaoSim(await pegarDb(), String(chave));
   return painel();
 }
 

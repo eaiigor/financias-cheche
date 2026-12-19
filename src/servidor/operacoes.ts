@@ -1,6 +1,15 @@
 import type { Db } from "@/db/cliente";
-import { criarSimulacao, definirMarca, listarApelidos, listarTransacoes, salvarApelido, ultimaSyncOk } from "@/db/repositorio";
-import { lerValorSimulacao } from "@/dominio/cartao";
+import {
+  criarSimulacao,
+  definirMarca,
+  listarApelidos,
+  listarFaturas,
+  listarTransacoes,
+  salvarAntecipacaoSim,
+  salvarApelido,
+  ultimaSyncOk,
+} from "@/db/repositorio";
+import { comprasParceladas, diasDoCartao, inicioDasProximas, lerValorSimulacao } from "@/dominio/cartao";
 import { apelidoDe, CATEGORIAS, CHAVE_MINIMA, categoriaDe, chaveDe, nomeDe } from "@/dominio/regras";
 import type { Categoria, Marca } from "@/dominio/tipos";
 import type { FontePluggy } from "@/pluggy/fonte";
@@ -62,4 +71,35 @@ export function fazerCriarSimulacao(db: Db, e: { nome: string; valor: string; pa
   if (total <= 0) throw new Error("Valor inválido");
   if (!PARCELAS_VALIDAS.includes(e.parcelas)) throw new Error("Parcelas inválidas");
   criarSimulacao(db, { nome: String(e.nome ?? "").trim().slice(0, 30) || "Compra simulada", total, parcelas: e.parcelas });
+}
+
+/**
+ * Simula antecipar as parcelas que faltam de uma ou mais compras. `valorComDesconto` (opcional) é o
+ * que o banco cobraria por todas juntas; o desconto é dividido na proporção de cada compra.
+ */
+export function fazerSimularAntecipacao(db: Db, e: { chaves: string[]; valorComDesconto: string }, hoje: string): void {
+  const chaves = [...new Set(e.chaves ?? [])];
+  if (chaves.length === 0) throw new Error("Escolha pelo menos uma compra");
+  const inicio = inicioDasProximas(hoje, diasDoCartao(listarFaturas(db)));
+  const todas = comprasParceladas(listarTransacoes(db, hoje.slice(0, 7) + "-01"), inicio);
+  const compras = chaves.map((k) => todas.find((c) => c.chave === k));
+  if (compras.some((c) => !c)) throw new Error("Essa compra não tem parcelas para antecipar");
+  const total = compras.reduce((s, c) => s + c!.total, 0);
+  const texto = String(e.valorComDesconto ?? "").trim();
+  let desconto: number | null = null;
+  if (texto) {
+    const valor = lerValorSimulacao(texto);
+    if (valor <= 0) throw new Error("Valor inválido");
+    if (valor > total) throw new Error("O valor com desconto não pode passar do total das parcelas");
+    desconto = total - valor;
+  }
+  let resto = desconto ?? 0;
+  compras.forEach((c, i) => {
+    let parte: number | null = null;
+    if (desconto !== null) {
+      parte = i === compras.length - 1 ? resto : Math.round((desconto * c!.total) / total);
+      resto -= parte;
+    }
+    salvarAntecipacaoSim(db, { chave: c!.chave, desconto: parte });
+  });
 }

@@ -4,7 +4,10 @@ import {
   definirMarca,
   listarApelidos,
   listarMarcas,
+  listarAntecipacoesSim,
   listarSimulacoes,
+  removerAntecipacaoSim,
+  salvarAntecipacaoSim,
   removerSimulacao,
   salvarApelido,
 } from "@/db/repositorio";
@@ -42,5 +45,21 @@ describe("repositório v2", () => {
     expect(s).toMatchObject({ nome: "Shopee", total: 60000, parcelas: 6 });
     removerSimulacao(db, s.id);
     expect(listarSimulacoes(db)).toEqual([]);
+  });
+});
+
+describe("antecipações simuladas", () => {
+  it("salva por compra (sem repetir), lista e remove", () => {
+    const db = abrirDb(":memory:");
+    expect(listarAntecipacoesSim(db)).toEqual([]);
+    salvarAntecipacaoSim(db, { chave: "loja|100|6", desconto: null });
+    salvarAntecipacaoSim(db, { chave: "loja|100|6", desconto: 500 });
+    salvarAntecipacaoSim(db, { chave: "outra|50|3", desconto: null });
+    expect(listarAntecipacoesSim(db)).toEqual([
+      { chave: "loja|100|6", desconto: 500 },
+      { chave: "outra|50|3", desconto: null },
+    ]);
+    removerAntecipacaoSim(db, "loja|100|6");
+    expect(listarAntecipacoesSim(db)).toEqual([{ chave: "outra|50|3", desconto: null }]);
   });
 });

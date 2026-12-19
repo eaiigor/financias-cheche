@@ -2,19 +2,21 @@
 
 import { useState } from "react";
 import { parcelaSimulada } from "@/dominio/cartao";
-import { acaoRemoverSimulacao } from "@/servidor/acoes";
+import { acaoRemoverAntecipacao, acaoRemoverSimulacao } from "@/servidor/acoes";
 import type { Painel } from "@/servidor/painel";
 import { tratarErro } from "./erros";
 import { Folha } from "./Folha";
+import { FolhaAntecipacao } from "./FolhaAntecipacao";
 import { FolhaSimulacao } from "./FolhaSimulacao";
 import { brl, brl0, dm, mesCurto, nomeMes } from "./formato";
 
 export function Meses({ painel, onPainel }: { painel: Painel; onPainel: (p: Painel) => void }) {
-  const [folha, setFolha] = useState(false);
+  const [folha, setFolha] = useState<"compra" | "antecipacao" | null>(null);
   const [n, setN] = useState(0);
   const { lista, tipica, ultimas } = painel.proximas;
   const atual = painel.hoje.slice(0, 7);
-  const mf = Math.max(...lista.map((f) => f.total + f.simulado), 1);
+  const mf = Math.max(...lista.map((f) => f.total + f.simulado + Math.max(0, f.antecipacao)), 1);
+  const tudoSimulado = painel.compras.every((c) => painel.antecipacoes.some((a) => a.chave === c.chave));
   const mx = Math.max(...painel.meses.map((m) => Math.max(m.entrou, m.saiu)), 1);
 
   async function remover(id: number) {
@@ -25,22 +27,50 @@ export function Meses({ painel, onPainel }: { painel: Painel; onPainel: (p: Pain
     }
   }
 
+  async function removerAntecipacao(chave: string) {
+    try {
+      onPainel(await acaoRemoverAntecipacao(chave));
+    } catch (e) {
+      tratarErro(e);
+    }
+  }
+
+  function abrir(qual: "compra" | "antecipacao") {
+    setN((x) => x + 1);
+    setFolha(qual);
+  }
+
   return (
     <section className="aba aba-meses">
       <div className="col-a">
       <div className="rot">Próximas faturas do cartão</div>
       <div className="card">
-        <button
-          className="btn-sim"
-          onClick={() => {
-            setN((x) => x + 1);
-            setFolha(true);
-          }}
-        >
-          ＋ Simular compra
-        </button>
-        {painel.simulacoes.length > 0 && (
+        <div className="botoes-sim">
+          <button className="btn-sim" onClick={() => abrir("compra")}>
+            ＋ Simular compra
+          </button>
+          {painel.compras.length > 0 && (
+            <button
+              className="btn-sim ant"
+              onClick={() => abrir("antecipacao")}
+              disabled={tudoSimulado}
+              title={tudoSimulado ? "Todas as compras parceladas já estão na simulação" : undefined}
+            >
+              ⇤ Simular antecipação
+            </button>
+          )}
+        </div>
+        {(painel.simulacoes.length > 0 || painel.antecipacoes.length > 0) && (
           <div className="sims">
+            {painel.antecipacoes.map((a) => (
+              <span className="sim-chip ant" key={a.chave}>
+                <i />
+                Antecipar {a.nome} · {brl(a.valor)}
+                <button onClick={() => removerAntecipacao(a.chave)} aria-label={`Remover antecipação de ${a.nome}`}>
+                  ✕
+                </button>
+              </span>
+            ))}
             {painel.simulacoes.map((s) => (
               <span className="sim-chip" key={s.id}>
                 <i />
@@ -58,9 +88,9 @@ export function Meses({ painel, onPainel }: { painel: Painel; onPainel: (p: Pain
               <span>
                 {nomeMes(f.mes)} <span className="mut peq">· vence {dm(f.vence)}</span>
               </span>
-              <b>{brl(f.total + f.simulado)}</b>
+              <b>{brl(f.total + f.simulado + f.antecipacao)}</b>
             </div>
-            {(i === 0 || f.simulado > 0 || f.pago > 0) && (
+            {(i === 0 || f.simulado > 0 || f.pago > 0 || f.antecipacao !== 0) && (
               <div className="peq mut">
                 {[
                   i === 0 ? "aberta" : null,
@@ -70,11 +100,20 @@ export function Meses({ painel, onPainel }: { painel: Painel; onPainel: (p: Pain
                   .join(" · ")}
                 {(i === 0 || f.pago > 0) && f.simulado > 0 ? " · " : ""}
                 {f.simulado > 0 && <span className="sim-txt">+ {brl(f.simulado)} simulado</span>}
+                {f.antecipacao !== 0 && (
+                  <>
+                    {i === 0 || f.pago > 0 || f.simulado > 0 ? " · " : ""}
+                    <span className="ant-txt">
+                      {f.antecipacao > 0 ? `+ ${brl(f.antecipacao)} antecipação` : `− ${brl(-f.antecipacao)} antecipado`}
+                    </span>
+                  </>
+                )}
               </div>
             )}
             <div className="pilha">
-              <i style={{ width: `${(f.total / mf) * 100}%`, opacity: i === 0 ? 1 : 0.55 }} />
+              <i style={{ width: `${(Math.max(0, f.total + Math.min(0, f.antecipacao)) / mf) * 100}%`, opacity: i === 0 ? 1 : 0.55 }} />
               <i className="sim" style={{ width: `${(f.simulado / mf) * 100}%` }} />
+              <i className="ant" style={{ width: `${(Math.max(0, f.antecipacao) / mf) * 100}%` }} />
             </div>
             {f.acimaDoNormal && (
               <div style={{ marginTop: 6 }}>
@@ -138,8 +177,12 @@ export function Meses({ painel, onPainel }: { painel: Painel; onPainel: (p: Pain
       </div>
       </div>
 
-      <Folha aberta={folha} onFechar={() => setFolha(false)}>
-        <FolhaSimulacao key={n} primeiroMes={lista[0]?.mes ?? atual} onPainel={onPainel} onFechar={() => setFolha(false)} />
+      <Folha aberta={folha !== null} onFechar={() => setFolha(null)}>
+        {folha === "antecipacao" ? (
+          <FolhaAntecipacao key={n} compras={painel.compras} jaSimuladas={painel.antecipacoes.map((a) => a.chave)} mesAberta={lista[0]?.mes ?? atual} onPainel={onPainel} onFechar={() => setFolha(null)} />
+        ) : (
+          <FolhaSimulacao key={n} primeiroMes={lista[0]?.mes ?? atual} onPainel={onPainel} onFechar={() => setFolha(null)} />
+        )}
       </Folha>
     </section>
   );

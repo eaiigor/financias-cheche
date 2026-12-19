@@ -1,4 +1,5 @@
 import {
+  comprasParceladas,
   diasDoCartao,
   faturaQueVence,
   lerValorSimulacao,
@@ -137,5 +138,43 @@ describe("proximasFaturas", () => {
       const r = proximasFaturas(compras, [], fechadas, dias, "2026-12-19");
       expect(r.lista[0]).toMatchObject({ pago: 0, total: 50000 });
     });
+  });
+});
+
+describe("simular antecipação", () => {
+  const hoje = "2026-12-19";
+  const fechadas: FaturaRow[] = [{ id: "a", vence: "2026-12-10", fecha: "2026-12-03", total: 0 }];
+  const ml = (data: string, n: number) => tx({ data, valor: 14417, descricao: "Mercadolivre*Mercadol", parcelaAtual: n, parcelaTotal: 12 });
+  const txs = [
+    tx({ data: "2026-12-05", valor: 30000 }),
+    ml("2026-12-30", 3), // fatura aberta (janeiro): não é antecipada
+    ml("2027-01-30", 4),
+    ml("2027-02-28", 5),
+    tx({ data: "2027-01-16", valor: 10900, descricao: "Academia 3/6", parcelaAtual: 3, parcelaTotal: 6 }),
+  ];
+  const chaveMl = "mercadolivre*mercadol|14417|12";
+
+  it("lista as compras com parcelas depois da fatura aberta, maior primeiro", () => {
+    expect(comprasParceladas(txs, "2027-01-03")).toEqual([
+      { chave: chaveMl, nome: "Mercadolivre*Mercadol", parcela: 14417, parcelaTotal: 12, restantes: 2, total: 28834 },
+      { chave: "academia|10900|6", nome: "Academia", parcela: 10900, parcelaTotal: 6, restantes: 1, total: 10900 },
+    ]);
+  });
+
+  it("tira as parcelas das próximas faturas e soma na aberta", () => {
+    const r = proximasFaturas(txs, [], fechadas, dias, hoje, [{ chave: chaveMl, desconto: null }]);
+    expect(r.lista[0]).toMatchObject({ mes: "2027-01", total: 44417, antecipacao: 28834 });
+    expect(r.lista[1]).toMatchObject({ mes: "2027-02", total: 25317, antecipacao: -14417 });
+    expect(r.lista[2]).toMatchObject({ mes: "2027-03", total: 14417, antecipacao: -14417 });
+  });
+
+  it("com o desconto informado, a aberta recebe o valor com desconto", () => {
+    const r = proximasFaturas(txs, [], fechadas, dias, hoje, [{ chave: chaveMl, desconto: 1000 }]);
+    expect(r.lista[0].antecipacao).toBe(27834);
+  });
+
+  it("compra que não existe mais é ignorada", () => {
+    const r = proximasFaturas(txs, [], fechadas, dias, hoje, [{ chave: "sumiu|1|2", desconto: null }]);
+    expect(r.lista.every((f) => f.antecipacao === 0)).toBe(true);
   });
 });

@@ -1,5 +1,6 @@
 import { anoMes, dataNoMes, diaDoMes, mesRef, somarMeses } from "@/lib/datas";
 import { mediana } from "./mes";
+import { chaveDe } from "./regras";
 import type { FaturaRow, Simulacao, TxRow } from "./tipos";
 
 export interface DiasCartao {
@@ -22,7 +23,25 @@ export interface FaturaCalc {
 export interface ProximaFatura extends FaturaCalc {
   simulado: number;
   simulacoes: { id: number; valor: number }[];
+  /** Antecipação simulada: + na aberta (o que entra nela), − nas seguintes (parcelas que saem). */
+  antecipacao: number;
   acimaDoNormal: boolean;
+}
+
+/** Compra parcelada com parcelas que ainda vão cair depois da fatura aberta. */
+export interface CompraParcelada {
+  chave: string;
+  nome: string;
+  parcela: number;
+  parcelaTotal: number;
+  restantes: number;
+  total: number;
+}
+
+/** Antecipação simulada; desconto em centavos, null = sem desconto. */
+export interface AntecipacaoSim {
+  chave: string;
+  desconto: number | null;
 }
 
 /** Dias de fechamento e vencimento da fatura mais recente; sem faturas, 3 e 10. */
@@ -106,12 +125,50 @@ export function lerValorSimulacao(texto: string): number {
   return v > 0 ? v : 0;
 }
 
+const chaveCompra = (t: TxRow) => `${chaveDe(t.descricao)}|${t.valor}|${t.parcelaTotal}`;
+
+function parcelasFuturas(txs: TxRow[], aPartirDe: string): Map<string, TxRow[]> {
+  const grupos = new Map<string, TxRow[]>();
+  for (const t of txs) {
+    if (!ehCartao(t) || (t.parcelaTotal ?? 0) < 2 || t.valor <= 0 || t.data < aPartirDe) continue;
+    const k = chaveCompra(t);
+    grupos.set(k, [...(grupos.get(k) ?? []), t]);
+  }
+  return grupos;
+}
+
+/** Compras que dá para antecipar: as que têm parcelas a partir de `aPartirDe` (o fechamento da aberta). */
+export function comprasParceladas(txs: TxRow[], aPartirDe: string): CompraParcelada[] {
+  return [...parcelasFuturas(txs, aPartirDe)]
+    .map(([chave, g]) => ({
+      chave,
+      nome: g[0].descricao.replace(/\s+\d+\/\d+$/, "").trim(),
+      parcela: g[0].valor,
+      parcelaTotal: g[0].parcelaTotal!,
+      restantes: g.length,
+      total: g.reduce((s, t) => s + t.valor, 0),
+    }))
+    .sort((a, b) => b.total - a.total);
+}
+
+/** Fechamento da fatura aberta: parcelas dessa data em diante caem nas próximas faturas. */
+export function inicioDasProximas(hoje: string, dias: DiasCartao): string {
+  return diaNoMes(mesDaFaturaAberta(hoje, dias), dias.fecha);
+}
+
+const mesesEntre = (de: string, ate: string) => {
+  const [a1, m1] = anoMes(de);
+  const [a2, m2] = anoMes(ate);
+  return (a2 - a1) * 12 + (m2 - m1);
+};
+
 export function proximasFaturas(
   txs: TxRow[],
   sims: Simulacao[],
   faturas: FaturaRow[],
   dias: DiasCartao,
   hoje: string,
+  antecipacoes: AntecipacaoSim[] = [],
 ): { lista: ProximaFatura[]; tipica: number; ultimas: { vence: string; total: number }[] } {
   const ultimas = [...faturas]
     .sort((a, b) => (a.vence < b.vence ? 1 : -1))
@@ -124,10 +181,26 @@ export function proximasFaturas(
   const calc = Array.from({ length: qtd }, (_, i) => faturaQueVence(txs, somarMeses(primeiro, i), dias, hoje));
   // O que sobra do pagamento adiantado não vai para as seguintes: elas seguem as parcelas que o banco lista.
   const faturasCalc = [...abaterAdiantado(calc.slice(0, 1), pagoAdiantado(txs, faturas, hoje)), ...calc.slice(1)];
+  const antecipacao = faturasCalc.map(() => 0);
+  if (antecipacoes.length) {
+    const grupos = parcelasFuturas(txs, inicioDasProximas(hoje, dias));
+    for (const a of antecipacoes) {
+      const g = grupos.get(a.chave);
+      if (!g) continue;
+      const soma = g.reduce((s, t) => s + t.valor, 0);
+      for (const t of g) {
+        const i = mesesEntre(primeiro, mesDaFaturaAberta(t.data, dias));
+        if (i > 0 && i < antecipacao.length) antecipacao[i] -= t.valor;
+      }
+      antecipacao[0] += Math.max(0, soma - (a.desconto ?? 0));
+    }
+  }
   const lista = faturasCalc.map((f, i) => {
     const simulacoes = sims.map((s) => ({ id: s.id, valor: parcelaSimulada(s, i) })).filter((x) => x.valor > 0);
     const simulado = simulacoes.reduce((s, x) => s + x.valor, 0);
-    return { ...f, simulado, simulacoes, acimaDoNormal: simulado > 0 && tipica > 0 && f.total + simulado > tipica };
+    const ant = antecipacao[i];
+    const mexeu = simulado > 0 || ant > 0;
+    return { ...f, simulado, simulacoes, antecipacao: ant, acimaDoNormal: mexeu && tipica > 0 && f.total + simulado + ant > tipica };
   });
   return { lista, tipica, ultimas };
 }

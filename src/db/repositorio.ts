@@ -132,3 +132,32 @@ export function listarBancosAtualizados(db: Db): { banco: string; em: string }[]
     .map((c) => ({ banco: c.chave.slice(PREFIXO_BANCO.length), em: c.valor }))
     .sort((a, b) => a.banco.localeCompare(b.banco, "pt-BR"));
 }
+
+// Antecipações simuladas (só para ver nas faturas; não mexem em nada de verdade)
+
+const CHAVE_ANTECIPACOES = "antecipacoesSimuladas";
+
+export function listarAntecipacoesSim(db: Db): { chave: string; desconto: number | null }[] {
+  const v = db.select().from(s.config).where(eq(s.config.chave, CHAVE_ANTECIPACOES)).get()?.valor;
+  return v ? JSON.parse(v) : [];
+}
+
+function gravarAntecipacoesSim(db: Db, lista: { chave: string; desconto: number | null }[]): void {
+  const valor = JSON.stringify(lista);
+  db.insert(s.config)
+    .values({ chave: CHAVE_ANTECIPACOES, valor })
+    .onConflictDoUpdate({ target: s.config.chave, set: { valor } })
+    .run();
+}
+
+export function salvarAntecipacaoSim(db: Db, a: { chave: string; desconto: number | null }): void {
+  const lista = listarAntecipacoesSim(db);
+  const i = lista.findIndex((x) => x.chave === a.chave);
+  if (i >= 0) lista[i] = a;
+  else lista.push(a);
+  gravarAntecipacoesSim(db, lista);
+}
+
+export function removerAntecipacaoSim(db: Db, chave: string): void {
+  gravarAntecipacoesSim(db, listarAntecipacoesSim(db).filter((x) => x.chave !== chave));
+}
