@@ -11,8 +11,6 @@ import {
 } from "@/db/repositorio";
 import {
   diasDoCartao,
-  faturaQueVence,
-  mesDaFaturaAberta,
   proximasFaturas,
   ultimaFatura,
   type FaturaCalc,
@@ -83,7 +81,9 @@ export function montarPainel(db: Db, agora: Date): Painel {
 
   const saldo = contas.filter((c) => c.origem === "nubank_conta").reduce((s, c) => s + c.saldo, 0);
   const cartaoConta = contas.find((c) => c.tipo === "CREDIT");
-  const aberta = faturaQueVence(txs, mesDaFaturaAberta(hoje, dias), dias, hoje);
+  const proximas = proximasFaturas(txs, sims, faturas, dias, hoje);
+  // A primeira das próximas é a aberta, já com o que foi pago adiantado.
+  const { simulado: _s, simulacoes: _ss, acimaDoNormal: _a, ...aberta } = proximas.lista[0];
   const cdm = contasDoMes(ctx);
   const ultima = ultimaFatura(faturas, txs, hoje);
   const fechadaPendente = ultima && !ultima.paga ? { vence: ultima.vence, total: ultima.total } : null;
@@ -127,7 +127,7 @@ export function montarPainel(db: Db, agora: Date): Painel {
     balancete: balancete(saldo, segundaParte(txs, hoje), cdm.linhas, aberta, mes, fechadaPendente),
     meses: [...ultimos6].reverse().map((m) => ({ mes: m, entrou: soma(entradasDoMes(ctx, m)), saiu: soma(gastosDoMes(ctx, m)) })),
     gastos,
-    proximas: proximasFaturas(txs, sims, faturas, dias, hoje),
+    proximas,
     simulacoes: sims,
     apelidos,
   };

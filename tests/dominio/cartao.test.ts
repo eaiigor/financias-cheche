@@ -46,6 +46,7 @@ describe("faturaQueVence", () => {
       compras: 26545,
       parcelas: 10551,
       total: 37096,
+      pago: 0,
     });
   });
   it("estorno no cartão abate da fatura", () => {
@@ -115,5 +116,26 @@ describe("proximasFaturas", () => {
     const r = proximasFaturas(txs, [{ id: 7, nome: "Shopee", total: 60000, parcelas: 6 }], fechadas, dias, hoje);
     expect(r.lista[0]).toMatchObject({ total: 95000, simulado: 10000, acimaDoNormal: true, simulacoes: [{ id: 7, valor: 10000 }] });
     expect(r.lista[1].acimaDoNormal).toBe(false);
+  });
+
+  describe("pagamento adiantado (pagar a fatura antes de fechar ou antecipar parcelas)", () => {
+    const compras = [
+      tx({ data: "2026-12-04", valor: -100000, descricao: "Pagamento recebido" }), // paga a fatura fechada
+      tx({ data: "2026-12-05", valor: 30000 }),
+      tx({ data: "2026-12-10", valor: 20000, parcelaAtual: 2, parcelaTotal: 3 }),
+      tx({ data: "2027-01-10", valor: 20000, parcelaAtual: 3, parcelaTotal: 3 }),
+    ];
+
+    it("abate só a fatura aberta; as seguintes seguem as parcelas que o banco lista", () => {
+      const txs = [...compras, tx({ data: "2026-12-19", valor: -60000, descricao: "Pagamento recebido" })];
+      const r = proximasFaturas(txs, [], fechadas, dias, "2026-12-19");
+      expect(r.lista[0]).toMatchObject({ mes: "2027-01", compras: 30000, parcelas: 20000, pago: 50000, total: 0 });
+      expect(r.lista[1]).toMatchObject({ mes: "2027-02", parcelas: 20000, pago: 0, total: 20000 });
+    });
+
+    it("o pagamento da fatura fechada não conta como adiantado", () => {
+      const r = proximasFaturas(compras, [], fechadas, dias, "2026-12-19");
+      expect(r.lista[0]).toMatchObject({ pago: 0, total: 50000 });
+    });
   });
 });

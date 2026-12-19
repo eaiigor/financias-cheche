@@ -151,6 +151,12 @@ export function Hoje({ painel }: { painel: Painel }) {
           <span className="mut">Parcelas</span>
           <span>{brl(cartao.aberta.parcelas)}</span>
         </div>
+        {cartao.aberta.pago > 0 && (
+          <div className="linha peq">
+            <span className="mut">Já pago adiantado</span>
+            <span style={{ color: "var(--ok)" }}>− {brl(cartao.aberta.pago)}</span>
+          </div>
+        )}
         {cartao.ultima && (
           <>
             <div className="sep" />

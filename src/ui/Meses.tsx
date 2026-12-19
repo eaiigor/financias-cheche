@@ -60,10 +60,15 @@ export function Meses({ painel, onPainel }: { painel: Painel; onPainel: (p: Pain
               </span>
               <b>{brl(f.total + f.simulado)}</b>
             </div>
-            {(i === 0 || f.simulado > 0) && (
+            {(i === 0 || f.simulado > 0 || f.pago > 0) && (
               <div className="peq mut">
-                {i === 0 ? "aberta" : ""}
-                {i === 0 && f.simulado > 0 ? " · " : ""}
+                {[
+                  i === 0 ? "aberta" : null,
+                  f.pago > 0 ? `${brl(f.pago)} já pago` : null,
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+                {(i === 0 || f.pago > 0) && f.simulado > 0 ? " · " : ""}
                 {f.simulado > 0 && <span className="sim-txt">+ {brl(f.simulado)} simulado</span>}
               </div>
             )}

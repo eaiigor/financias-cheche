@@ -32,7 +32,7 @@ describe("segundaParte", () => {
 });
 
 describe("balancete", () => {
-  const fatura: FaturaCalc = { mes: "2027-01", fecha: "2027-01-03", vence: "2027-01-10", compras: 26545, parcelas: 69446, total: 92480 };
+  const fatura: FaturaCalc = { mes: "2027-01", fecha: "2027-01-03", vence: "2027-01-10", compras: 26545, parcelas: 69446, pago: 0, total: 92480 };
   const contas: LinhaConta[] = [
     { nome: "Luz", categoria: "Contas da casa", status: "pendente", valor: 0, valorAnterior: 7245, n: 0, nAnterior: 1, data: null },
     { nome: "Terapia", categoria: "Saúde", status: "parcial", valor: 12000, valorAnterior: 24000, n: 1, nAnterior: 2, data: "2026-12-07" },

@@ -13,6 +13,9 @@ export interface FaturaCalc {
   vence: string;
   compras: number;
   parcelas: number;
+  /** Pago antes de a fatura fechar (pagamento adiantado ou parcelas antecipadas). */
+  pago: number;
+  /** O que ainda falta pagar: compras + parcelas − pago. */
   total: number;
 }
 
@@ -50,7 +53,30 @@ export function faturaQueVence(txs: TxRow[], mes: string, dias: DiasCartao, hoje
     if (t.data <= hoje && !ehParcelaAntiga(t)) compras += t.valor;
     else parcelas += t.valor;
   }
-  return { mes, fecha, vence: diaNoMes(mes, dias.vence), compras, parcelas, total: compras + parcelas };
+  return { mes, fecha, vence: diaNoMes(mes, dias.vence), compras, parcelas, pago: 0, total: compras + parcelas };
+}
+
+/**
+ * Pagamentos feitos no cartão desde o último fechamento, tirando o que foi para a fatura fechada.
+ * É o que o banco já abateu das próximas faturas.
+ */
+export function pagoAdiantado(txs: TxRow[], faturas: FaturaRow[], hoje: string): number {
+  const fechada = [...faturas].sort((a, b) => (a.vence < b.vence ? 1 : -1)).find((x) => x.fecha && x.fecha <= hoje);
+  const desde = fechada?.fecha ?? "0000";
+  const pagos = txs
+    .filter((t) => t.origem === "nubank_cartao" && /pagamento recebido/i.test(t.descricao) && t.data >= desde && t.data <= hoje)
+    .reduce((s, t) => s - t.valor, 0);
+  return Math.max(0, pagos - Math.max(0, fechada?.total ?? 0));
+}
+
+/** Abate o valor adiantado das faturas, da mais próxima para a mais distante. */
+export function abaterAdiantado<T extends FaturaCalc>(lista: T[], adiantado: number): T[] {
+  let resta = adiantado;
+  return lista.map((f) => {
+    const pago = Math.min(Math.max(0, f.total), resta);
+    resta -= pago;
+    return { ...f, pago: f.pago + pago, total: f.total - pago };
+  });
 }
 
 export function ultimaFatura(
@@ -95,8 +121,10 @@ export function proximasFaturas(
   const tipica = mediana(ultimas.map((u) => u.total));
   const primeiro = mesDaFaturaAberta(hoje, dias);
   const qtd = Math.max(7, ...sims.map((s) => s.parcelas));
-  const lista = Array.from({ length: qtd }, (_, i) => {
-    const f = faturaQueVence(txs, somarMeses(primeiro, i), dias, hoje);
+  const calc = Array.from({ length: qtd }, (_, i) => faturaQueVence(txs, somarMeses(primeiro, i), dias, hoje));
+  // O que sobra do pagamento adiantado não vai para as seguintes: elas seguem as parcelas que o banco lista.
+  const faturasCalc = [...abaterAdiantado(calc.slice(0, 1), pagoAdiantado(txs, faturas, hoje)), ...calc.slice(1)];
+  const lista = faturasCalc.map((f, i) => {
     const simulacoes = sims.map((s) => ({ id: s.id, valor: parcelaSimulada(s, i) })).filter((x) => x.valor > 0);
     const simulado = simulacoes.reduce((s, x) => s + x.valor, 0);
     return { ...f, simulado, simulacoes, acimaDoNormal: simulado > 0 && tipica > 0 && f.total + simulado > tipica };
