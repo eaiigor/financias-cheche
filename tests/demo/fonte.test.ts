@@ -60,3 +60,9 @@ it("sincronizar de novo no dia seguinte não duplica nada", async () => {
   await sincronizar(db, criarFonteDemo(amanha), amanha);
   expect(ate9()).toBe(antes);
 });
+
+test("mostra quando cada banco foi lido, como no app de verdade", async () => {
+  const db = abrirDb(":memory:");
+  await prepararDbDemo(db, agora);
+  expect(montarPainel(db, agora).bancos.map((b) => b.banco)).toEqual(["Itaú", "Nubank"]);
+});

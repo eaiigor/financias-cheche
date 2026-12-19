@@ -2,6 +2,7 @@ import { mapearConta, mapearTransacao } from "@/pluggy/mapear";
 import type { PluggyConta } from "@/pluggy/fonte";
 
 const cartaoNubank: PluggyConta = {
+  itemId: "item",
   id: "acc-card",
   type: "CREDIT",
   subtype: "CREDIT_CARD",

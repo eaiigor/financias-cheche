@@ -1,5 +1,6 @@
 "use client";
 
+import { Bancos } from "./Bancos";
 import { haQuanto } from "./formato";
 import { useMinuto, useTema } from "./ganchos";
 import { Logo } from "./Logo";
@@ -7,11 +8,13 @@ import { Logo } from "./Logo";
 export function Topo({
   titulo,
   atualizadoEm,
+  bancos,
   atualizando,
   onAtualizar,
 }: {
   titulo: string;
   atualizadoEm: string | null;
+  bancos: { banco: string; em: string }[];
   atualizando: boolean;
   onAtualizar: () => void;
 }) {
@@ -19,6 +22,7 @@ export function Topo({
   useMinuto();
 
   return (
+    <>
     <div className="topo">
       <div>
         <h1>
@@ -26,7 +30,10 @@ export function Topo({
           Financias do Cheché
         </h1>
         <div className="mut" suppressHydrationWarning>
-          {titulo} · {atualizando ? "atualizando…" : atualizadoEm ? `atualizado ${haQuanto(atualizadoEm)}` : "ainda não sincronizado"}
+          {titulo}
+          {bancos.length > 0 && !atualizando
+            ? ""
+            : ` · ${atualizando ? "atualizando…" : atualizadoEm ? `atualizado ${haQuanto(atualizadoEm)}` : "ainda não sincronizado"}`}
         </div>
       </div>
       <div className="topo-botoes">
@@ -38,5 +45,7 @@ export function Topo({
         </button>
       </div>
     </div>
+    <Bancos bancos={bancos} className="bancos-cel" />
+    </>
   );
 }

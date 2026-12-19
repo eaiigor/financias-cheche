@@ -1,5 +1,5 @@
 import type { Db } from "@/db/cliente";
-import { registrarSync, salvarConsentimento, temTransacoes } from "@/db/repositorio";
+import { registrarSync, salvarBancoAtualizado, salvarConsentimento, temTransacoes } from "@/db/repositorio";
 import * as s from "@/db/schema";
 import type { FaturaRow, Transacao } from "@/dominio/tipos";
 import { hojeSP, somarDias } from "@/lib/datas";
@@ -18,7 +18,8 @@ export async function sincronizar(
     // Busca tudo antes de gravar: uma falha no meio não deixa o banco pela metade.
     const desde = somarDias(hojeSP(agora), -(temTransacoes(db) ? JANELA_SYNC : JANELA_PRIMEIRA_SYNC));
     const item = await fonte.item();
-    const contas = (await fonte.contas()).map((c) => mapearConta(c, agora));
+    const brutas = await fonte.contas();
+    const contas = brutas.map((c) => mapearConta(c, agora));
     const transacoes: Transacao[] = [];
     const faturas: FaturaRow[] = [];
     for (const conta of contas) {
@@ -50,6 +51,14 @@ export async function sincronizar(
     });
 
     if (item.consentExpiraEm) salvarConsentimento(db, item.consentExpiraEm);
+    // Um banco pode ter mais de uma conexão: vale a busca mais antiga.
+    const porBanco = new Map<string, string>();
+    brutas.forEach((b, i) => {
+      const em = item.bancoAtualizadoEm[b.itemId];
+      const banco = contas[i].instituicao;
+      if (em && (!porBanco.has(banco) || em < porBanco.get(banco)!)) porBanco.set(banco, em);
+    });
+    for (const [banco, em] of porBanco) salvarBancoAtualizado(db, banco, em);
     registrarSync(db, true, null);
     return { contas: contas.length, transacoes: transacoes.length, faturas: faturas.length };
   } catch (e) {

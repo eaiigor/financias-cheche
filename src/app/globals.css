@@ -13,6 +13,13 @@ main{max-width:440px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 2
 .topo h1{margin:0;font-size:clamp(16px,4.7vw,23px);letter-spacing:-.03em;font-weight:800;display:flex;align-items:center;gap:9px;white-space:nowrap}
 .topo .mut{font-size:12px;margin-top:3px}
 .topo-botoes{display:flex;gap:8px;flex:none}
+.bancos{display:flex;flex-wrap:wrap;gap:6px}
+.banco{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:var(--card);border:1px solid var(--lin);font-size:12px;color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums}
+.banco b{font-weight:600;color:var(--tx)}
+.banco i{width:7px;height:7px;border-radius:50%;background:#1fa971;flex:none}
+.banco.velho i{background:var(--lj)}
+.banco.velho{border-color:var(--lj-s)}
+.bancos-cel{margin:-8px 4px 16px}
 .logo{width:32px;height:32px;flex:none;border-radius:10px;padding:2px;background:radial-gradient(90% 90% at 100% 0%,#ff8a1f 0%,rgba(255,138,31,0) 60%),linear-gradient(140deg,#4d0c9c,#7a1fd1);display:grid;place-items:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
 .tema{width:40px;height:40px;border-radius:13px;border:1px solid var(--lin);background:var(--card);color:var(--tx);font-size:18px;cursor:pointer;display:grid;place-items:center;transition:transform .3s}
 .tema:active{transform:rotate(40deg) scale(.92)}
@@ -155,7 +162,7 @@ nav.abas button.on{background:var(--ac);color:#fff}
 @media (min-width:1100px){
   :root{--lat:256px}
   .so-pc{display:revert}
-  .topo,nav.abas{display:none}
+  .topo,nav.abas,.bancos-cel{display:none}
   main{max-width:none;margin:0 0 0 var(--lat);padding:30px 44px 64px;min-height:100vh}
   .cab-pc,.carrossel{max-width:1240px;margin-left:auto;margin-right:auto}
   .carrossel{padding:0;overflow:visible}

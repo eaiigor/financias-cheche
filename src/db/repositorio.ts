@@ -112,3 +112,23 @@ export function salvarConsentimento(db: Db, data: string): void {
     .onConflictDoUpdate({ target: s.config.chave, set: { valor: data } })
     .run();
 }
+
+const PREFIXO_BANCO = "bancoAtualizadoEm:";
+
+/** Guarda quando a Pluggy buscou os dados no banco (não quando o app sincronizou). */
+export function salvarBancoAtualizado(db: Db, banco: string, em: string): void {
+  db.insert(s.config)
+    .values({ chave: PREFIXO_BANCO + banco, valor: em })
+    .onConflictDoUpdate({ target: s.config.chave, set: { valor: em } })
+    .run();
+}
+
+export function listarBancosAtualizados(db: Db): { banco: string; em: string }[] {
+  return db
+    .select()
+    .from(s.config)
+    .all()
+    .filter((c) => c.chave.startsWith(PREFIXO_BANCO))
+    .map((c) => ({ banco: c.chave.slice(PREFIXO_BANCO.length), em: c.valor }))
+    .sort((a, b) => a.banco.localeCompare(b.banco, "pt-BR"));
+}

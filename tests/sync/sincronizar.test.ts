@@ -1,11 +1,12 @@
 import { abrirDb } from "@/db/cliente";
-import { definirMarca, lerConsentimento, listarContas, listarFaturas, listarMarcas, listarTransacoes, ultimaSync } from "@/db/repositorio";
+import { definirMarca, lerConsentimento, listarBancosAtualizados, listarContas, listarFaturas, listarMarcas, listarTransacoes, ultimaSync } from "@/db/repositorio";
 import type { FontePluggy, PluggyConta, PluggyTransacao } from "@/pluggy/fonte";
 import { sincronizar } from "@/sync/sincronizar";
 
 const contas: PluggyConta[] = [
   {
     id: "itau",
+    itemId: "item-itau",
     type: "BANK",
     subtype: "CHECKING_ACCOUNT",
     name: "Itaú",
@@ -15,6 +16,7 @@ const contas: PluggyConta[] = [
   },
   {
     id: "card",
+    itemId: "item-nubank",
     type: "CREDIT",
     subtype: "CREDIT_CARD",
     name: "Nubank",
@@ -45,7 +47,11 @@ const transacoes: Record<string, PluggyTransacao[]> = {
 function fonteFalsa(opcoes: { falharEm?: string } = {}) {
   const pedidos: { contaId: string; desde: string }[] = [];
   const fonte: FontePluggy = {
-    item: async () => ({ status: "UPDATED", consentExpiraEm: "2027-10-01" }),
+    item: async () => ({
+      status: "UPDATED",
+      consentExpiraEm: "2027-10-01",
+      bancoAtualizadoEm: { "item-itau": "2026-11-14T19:51:00Z", "item-nubank": null },
+    }),
     contas: async () => contas,
     transacoes: async (contaId, desde) => {
       pedidos.push({ contaId, desde });
@@ -103,4 +109,11 @@ test("primeira sync pede 365 dias, depois 45", async () => {
   pedidos.length = 0;
   await sincronizar(db, fonte, new Date("2026-11-15T12:00:00Z"));
   expect(pedidos[0].desde).toBe("2026-10-01");
+});
+
+test("guarda quando a Pluggy buscou os dados em cada banco", async () => {
+  const db = abrirDb(":memory:");
+  await sincronizar(db, fonteFalsa().fonte, new Date("2026-11-15T12:00:00Z"));
+  // Nubank veio sem data: não inventa uma.
+  expect(listarBancosAtualizados(db)).toEqual([{ banco: "Itaú", em: "2026-11-14T19:51:00Z" }]);
 });

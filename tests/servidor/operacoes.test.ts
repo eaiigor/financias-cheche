@@ -14,7 +14,7 @@ function fonte(atrasoMs = 0): { fonte: FontePluggy; chamadas: () => number } {
       item: async () => {
         n++;
         await espera();
-        return { status: "UPDATED", consentExpiraEm: null };
+        return { status: "UPDATED", consentExpiraEm: null, bancoAtualizadoEm: {} };
       },
       contas: async () => [],
       transacoes: async () => [],

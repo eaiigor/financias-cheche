@@ -166,10 +166,11 @@ export function criarFonteDemo(agora: Date): FontePluggy {
   const { movs, faturas, saldoConta, usadoCartao } = gerar(hoje);
   const proximoFechamento = diaDoMes(hoje) >= FECHA ? fechamento(somarMeses(mesRef(hoje), 1)) : fechamento(mesRef(hoje));
   const contas: PluggyConta[] = [
-    { id: ITAU, type: "BANK", subtype: "CHECKING_ACCOUNT", name: "Conta Corrente Itaú", marketingName: "Itaú", balance: 12.34, creditData: null },
-    { id: CONTA, type: "BANK", subtype: "CHECKING_ACCOUNT", name: "Nu Pagamentos", marketingName: "Nubank", balance: saldoConta / 100, creditData: null },
+    { id: ITAU, itemId: "demo-itau", type: "BANK", subtype: "CHECKING_ACCOUNT", name: "Conta Corrente Itaú", marketingName: "Itaú", balance: 12.34, creditData: null },
+    { id: CONTA, itemId: "demo-nubank", type: "BANK", subtype: "CHECKING_ACCOUNT", name: "Nu Pagamentos", marketingName: "Nubank", balance: saldoConta / 100, creditData: null },
     {
       id: CARTAO,
+      itemId: "demo-nubank",
       type: "CREDIT",
       subtype: "CREDIT_CARD",
       name: "Nubank Ultravioleta",
@@ -186,7 +187,15 @@ export function criarFonteDemo(agora: Date): FontePluggy {
   const ids = idsEstaveis(movs);
   const comId = movs.map((m, i) => ({ m, t: paraPluggy(m, ids[i]) }));
   return {
-    item: async () => ({ status: "UPDATED", consentExpiraEm: null }),
+    // Como no MeuPluggy: cada banco é lido uma vez por dia, em horários diferentes.
+    item: async () => ({
+      status: "UPDATED",
+      consentExpiraEm: null,
+      bancoAtualizadoEm: {
+        "demo-itau": new Date(agora.getTime() - 3 * 3_600_000).toISOString(),
+        "demo-nubank": new Date(agora.getTime() - 9 * 3_600_000).toISOString(),
+      },
+    }),
     contas: async () => contas,
     transacoes: async (contaId, desde) => comId.filter(({ m }) => m.conta === contaId && m.data >= desde).map(({ t }) => t),
     faturas: async (contaId) => (contaId === CARTAO ? faturas : []),

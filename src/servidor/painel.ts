@@ -1,6 +1,7 @@
 import type { Db } from "@/db/cliente";
 import {
   listarApelidos,
+  listarBancosAtualizados,
   listarContas,
   listarFaturas,
   listarMarcas,
@@ -46,6 +47,8 @@ export interface GastosMes {
 export interface Painel {
   hoje: string;
   atualizadoEm: string | null;
+  /** Quando a Pluggy buscou os dados em cada banco (o "Atualizar" só copia o que ela já tem). */
+  bancos: { banco: string; em: string }[];
   conta: { saldo: number };
   cartao: {
     aberta: FaturaCalc;
@@ -110,6 +113,7 @@ export function montarPainel(db: Db, agora: Date): Painel {
   return {
     hoje,
     atualizadoEm: ultimaSyncOk(db),
+    bancos: listarBancosAtualizados(db),
     conta: { saldo },
     cartao: {
       aberta,

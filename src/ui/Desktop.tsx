@@ -6,6 +6,7 @@ import { diaPorExtenso, haQuanto } from "./formato";
 import { useMinuto, useTema } from "./ganchos";
 import { ORDEM_ABAS } from "./gesto";
 import { Logo } from "./Logo";
+import { Bancos } from "./Bancos";
 import { comandoDaTecla } from "./teclado";
 
 const SUBTITULOS: Record<Exclude<Aba, "hoje">, string> = {
@@ -71,12 +72,14 @@ export function Cabecalho({
   aba,
   hoje,
   atualizadoEm,
+  bancos,
   atualizando,
   onAtualizar,
 }: {
   aba: Aba;
   hoje: string;
   atualizadoEm: string | null;
+  bancos: { banco: string; em: string }[];
   atualizando: boolean;
   onAtualizar: () => void;
 }) {
@@ -88,9 +91,13 @@ export function Cabecalho({
         <div className="mut">{aba === "hoje" ? diaPorExtenso(hoje) : SUBTITULOS[aba]}</div>
       </div>
       <div className="cab-acoes">
-        <span className="mut peq" suppressHydrationWarning>
-          {atualizando ? "atualizando…" : atualizadoEm ? `atualizado ${haQuanto(atualizadoEm)}` : "ainda não sincronizado"}
-        </span>
+        {bancos.length > 0 ? (
+          <Bancos bancos={bancos} />
+        ) : (
+          <span className="mut peq" suppressHydrationWarning>
+            {atualizando ? "atualizando…" : atualizadoEm ? `atualizado ${haQuanto(atualizadoEm)}` : "ainda não sincronizado"}
+          </span>
+        )}
         <button className={`cab-btn${atualizando ? " girando" : ""}`} onClick={onAtualizar} disabled={atualizando}>
           <span>↻</span> Atualizar
         </button>

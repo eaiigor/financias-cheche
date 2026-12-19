@@ -5,6 +5,7 @@ const API = "https://api.pluggy.ai";
 
 export interface PluggyConta {
   id: string;
+  itemId: string;
   type: "BANK" | "CREDIT";
   subtype: string | null;
   name: string;
@@ -36,7 +37,8 @@ export interface PluggyFatura {
 }
 
 export interface FontePluggy {
-  item(): Promise<{ status: string; consentExpiraEm: string | null }>;
+  /** bancoAtualizadoEm: por item, quando a Pluggy buscou os dados no banco pela última vez. */
+  item(): Promise<{ status: string; consentExpiraEm: string | null; bancoAtualizadoEm: Record<string, string | null> }>;
   contas(): Promise<PluggyConta[]>;
   transacoes(contaId: string, desde: string): Promise<PluggyTransacao[]>;
   faturas(contaId: string): Promise<PluggyFatura[]>;
@@ -68,11 +70,16 @@ export function criarFontePluggy(env: Env): FontePluggy {
   return {
     async item() {
       const itens = [];
-      for (const id of itemIds) itens.push(await get<{ status: string; consentExpiresAt?: string | null }>(`/items/${id}`));
+      const bancoAtualizadoEm: Record<string, string | null> = {};
+      for (const id of itemIds) {
+        const i = await get<{ status: string; consentExpiresAt?: string | null; lastUpdatedAt?: string | null }>(`/items/${id}`);
+        itens.push(i);
+        bancoAtualizadoEm[id] = i.lastUpdatedAt ?? null;
+      }
       // Status pior primeiro; o consentimento que vence antes é o que importa avisar.
       const naoAtualizado = itens.find((i) => i.status !== "UPDATED");
       const expiracoes = itens.map((i) => i.consentExpiresAt?.slice(0, 10)).filter((d): d is string => !!d).sort();
-      return { status: naoAtualizado?.status ?? "UPDATED", consentExpiraEm: expiracoes[0] ?? null };
+      return { status: naoAtualizado?.status ?? "UPDATED", consentExpiraEm: expiracoes[0] ?? null, bancoAtualizadoEm };
     },
     async contas() {
       const todas: PluggyConta[] = [];

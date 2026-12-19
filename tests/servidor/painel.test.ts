@@ -12,6 +12,7 @@ test("banco vazio monta um painel com zeros", () => {
   expect(p.conta.saldo).toBe(0);
   expect(p.cartao.ultima).toBeNull();
   expect(p.contasDoMes.linhas).toEqual([]);
+  expect(p.bancos).toEqual([]);
   expect(p.balancete).toBeNull();
   expect(p.proximas.lista).toHaveLength(7);
   expect(p.meses).toHaveLength(6);
