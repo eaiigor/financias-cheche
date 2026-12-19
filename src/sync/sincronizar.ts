@@ -1,6 +1,7 @@
 import type { Db } from "@/db/cliente";
 import { registrarSync, salvarBancoAtualizado, salvarConsentimento, temTransacoes } from "@/db/repositorio";
 import * as s from "@/db/schema";
+import { and, eq, gte, notInArray } from "drizzle-orm";
 import type { FaturaRow, Transacao } from "@/dominio/tipos";
 import { hojeSP, somarDias } from "@/lib/datas";
 import type { FontePluggy } from "@/pluggy/fonte";
@@ -44,6 +45,14 @@ export async function sincronizar(
           parcelaTotal: t.parcela?.total ?? null,
         };
         tx.insert(s.transacoes).values(linha).onConflictDoUpdate({ target: s.transacoes.id, set: linha }).run();
+      }
+      // O que sumiu da Pluggy dentro da janela (parcelas antecipadas, compras canceladas) sai daqui também.
+      for (const c of contas) {
+        const ids = transacoes.filter((t) => t.contaId === c.id).map((t) => t.id);
+        if (ids.length === 0) continue; // lista vazia pode ser falha da Pluggy: não apaga nada
+        tx.delete(s.transacoes)
+          .where(and(eq(s.transacoes.contaId, c.id), gte(s.transacoes.data, desde), notInArray(s.transacoes.id, ids)))
+          .run();
       }
       for (const f of faturas) {
         tx.insert(s.faturas).values(f).onConflictDoUpdate({ target: s.faturas.id, set: f }).run();

@@ -117,3 +117,31 @@ test("guarda quando a Pluggy buscou os dados em cada banco", async () => {
   // Nubank veio sem data: não inventa uma.
   expect(listarBancosAtualizados(db)).toEqual([{ banco: "Itaú", em: "2026-11-14T19:51:00Z" }]);
 });
+
+test("o que sumiu da Pluggy (ex.: parcelas antecipadas) sai do app; o que é mais antigo que a janela fica", async () => {
+  const db = abrirDb(":memory:");
+  const { fonte } = fonteFalsa();
+  const parcelaFutura = tx("p9", "2026-12-10", 100, "DEBIT", "LOJA 9/10");
+  transacoes.card.push(parcelaFutura);
+  try {
+    await sincronizar(db, fonte, new Date("2026-11-15T12:00:00Z"));
+    expect(listarTransacoes(db, "2000-01-01").map((t) => t.id)).toContain("p9");
+    transacoes.card.pop();
+    await sincronizar(db, fonte, new Date("2026-11-16T12:00:00Z"));
+    const ids = listarTransacoes(db, "2000-01-01").map((t) => t.id);
+    expect(ids).not.toContain("p9");
+    // s1 (set/2026) está fora da janela de 45 dias e não veio na 2ª busca: continua.
+    expect(ids).toContain("s1");
+  } finally {
+    if (transacoes.card.at(-1)?.id === "p9") transacoes.card.pop();
+  }
+});
+
+test("se a Pluggy devolver uma conta sem nenhuma transação, nada é apagado", async () => {
+  const db = abrirDb(":memory:");
+  const { fonte } = fonteFalsa();
+  await sincronizar(db, fonte, new Date("2026-11-15T12:00:00Z"));
+  const antes = listarTransacoes(db, "2000-01-01").length;
+  await sincronizar(db, { ...fonte, transacoes: async () => [] }, new Date("2026-11-16T12:00:00Z"));
+  expect(listarTransacoes(db, "2000-01-01")).toHaveLength(antes);
+});
