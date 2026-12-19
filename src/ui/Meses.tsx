@@ -2,16 +2,17 @@
 
 import { useState } from "react";
 import { parcelaSimulada } from "@/dominio/cartao";
-import { acaoRemoverAntecipacao, acaoRemoverSimulacao } from "@/servidor/acoes";
+import { acaoRemoverAntecipacao, acaoRemoverPagamentoFatura, acaoRemoverSimulacao } from "@/servidor/acoes";
 import type { Painel } from "@/servidor/painel";
 import { tratarErro } from "./erros";
 import { Folha } from "./Folha";
 import { FolhaAntecipacao } from "./FolhaAntecipacao";
+import { FolhaPagamento } from "./FolhaPagamento";
 import { FolhaSimulacao } from "./FolhaSimulacao";
 import { brl, brl0, dm, mesCurto, nomeMes } from "./formato";
 
 export function Meses({ painel, onPainel }: { painel: Painel; onPainel: (p: Painel) => void }) {
-  const [folha, setFolha] = useState<"compra" | "antecipacao" | null>(null);
+  const [folha, setFolha] = useState<"compra" | "antecipacao" | "pagamento" | null>(null);
   const [n, setN] = useState(0);
   const { lista, tipica, ultimas } = painel.proximas;
   const atual = painel.hoje.slice(0, 7);
@@ -27,6 +28,14 @@ export function Meses({ painel, onPainel }: { painel: Painel; onPainel: (p: Pain
     }
   }
 
+  async function removerPagamento() {
+    try {
+      onPainel(await acaoRemoverPagamentoFatura());
+    } catch (e) {
+      tratarErro(e);
+    }
+  }
+
   async function removerAntecipacao(chave: string) {
     try {
       onPainel(await acaoRemoverAntecipacao(chave));
@@ -35,7 +44,7 @@ export function Meses({ painel, onPainel }: { painel: Painel; onPainel: (p: Pain
     }
   }
 
-  function abrir(qual: "compra" | "antecipacao") {
+  function abrir(qual: "compra" | "antecipacao" | "pagamento") {
     setN((x) => x + 1);
     setFolha(qual);
   }
@@ -60,8 +69,17 @@ export function Meses({ painel, onPainel }: { painel: Painel; onPainel: (p: Pain
             </button>
           )}
         </div>
-        {(painel.simulacoes.length > 0 || painel.antecipacoes.length > 0) && (
+        {(painel.simulacoes.length > 0 || painel.antecipacoes.length > 0 || painel.pagamentoFatura !== null) && (
           <div className="sims">
+            {painel.pagamentoFatura !== null && lista[0] && (
+              <span className="sim-chip mes">
+                <i />
+                Pagar {nomeMes(lista[0].mes)} · {brl(painel.pagamentoFatura)}
+                <button onClick={removerPagamento} aria-label="Remover pagamento simulado">
+                  ✕
+                </button>
+              </span>
+            )}
             {painel.antecipacoes.map((a) => (
               <span className="sim-chip ant" key={a.chave}>
                 <i />
@@ -82,16 +100,25 @@ export function Meses({ painel, onPainel }: { painel: Painel; onPainel: (p: Pain
             ))}
           </div>
         )}
+        {painel.saldoDepois !== null && (
+          <div className="linha saldo-sim">
+            <span className="mut">Saldo da conta</span>
+            <span>
+              {brl(painel.conta.saldo)} → <b className={painel.saldoDepois < 0 ? "al" : undefined}>{brl(painel.saldoDepois)}</b>
+            </span>
+          </div>
+        )}
         {lista.map((f, i) => (
           <div style={{ padding: "7px 0" }} key={f.mes}>
             <div className="linha" style={{ padding: 0 }}>
               <span>
                 {nomeMes(f.mes)} <span className="mut peq">· vence {dm(f.vence)}</span>
               </span>
-              <b>{brl(f.total + f.simulado + f.antecipacao)}</b>
+              <b>{brl(f.total + f.simulado + f.antecipacao - f.pagoAgora)}</b>
             </div>
             {(i === 0 || f.simulado > 0 || f.pago > 0 || f.antecipacao !== 0) && (
               <div className="peq mut">
+                <span>
                 {[
                   i === 0 ? "aberta" : null,
                   f.pago > 0 ? `${brl(f.pago)} já pago` : null,
@@ -108,13 +135,25 @@ export function Meses({ painel, onPainel }: { painel: Painel; onPainel: (p: Pain
                     </span>
                   </>
                 )}
+                {f.pagoAgora > 0 && (
+                  <>
+                    {" · "}
+                    <span className="mes-txt">− {brl(f.pagoAgora)} pago agora (simulado)</span>
+                  </>
+                )}
+                </span>
               </div>
             )}
             <div className="pilha">
-              <i style={{ width: `${(Math.max(0, f.total + Math.min(0, f.antecipacao)) / mf) * 100}%`, opacity: i === 0 ? 1 : 0.55 }} />
+              <i style={{ width: `${(Math.max(0, f.total - f.pagoAgora + Math.min(0, f.antecipacao)) / mf) * 100}%`, opacity: i === 0 ? 1 : 0.55 }} />
               <i className="sim" style={{ width: `${(f.simulado / mf) * 100}%` }} />
               <i className="ant" style={{ width: `${(Math.max(0, f.antecipacao) / mf) * 100}%` }} />
             </div>
+            {i === 0 && f.total + f.simulado + f.antecipacao > 0 && (
+              <button className="btn-pagar" onClick={() => abrir("pagamento")}>
+                ⇢ Simular pagamento de {nomeMes(f.mes)}
+              </button>
+            )}
             {f.acimaDoNormal && (
               <div style={{ marginTop: 6 }}>
                 <span className="selo al">acima do normal ({brl0(tipica)})</span>
@@ -178,7 +217,16 @@ export function Meses({ painel, onPainel }: { painel: Painel; onPainel: (p: Pain
       </div>
 
       <Folha aberta={folha !== null} onFechar={() => setFolha(null)}>
-        {folha === "antecipacao" ? (
+        {folha === "pagamento" && lista[0] ? (
+          <FolhaPagamento
+            key={n}
+            mes={lista[0].mes}
+            fatura={lista[0].total + lista[0].simulado + lista[0].antecipacao}
+            saldo={painel.conta.saldo}
+            onPainel={onPainel}
+            onFechar={() => setFolha(null)}
+          />
+        ) : folha === "antecipacao" ? (
           <FolhaAntecipacao key={n} compras={painel.compras} jaSimuladas={painel.antecipacoes.map((a) => a.chave)} mesAberta={lista[0]?.mes ?? atual} onPainel={onPainel} onFechar={() => setFolha(null)} />
         ) : (
           <FolhaSimulacao key={n} primeiroMes={lista[0]?.mes ?? atual} onPainel={onPainel} onFechar={() => setFolha(null)} />

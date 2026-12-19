@@ -1,5 +1,6 @@
 import type { Db } from "@/db/cliente";
 import {
+  lerPagamentoFaturaSim,
   listarAntecipacoesSim,
   listarApelidos,
   listarBancosAtualizados,
@@ -70,6 +71,10 @@ export interface Painel {
   compras: CompraParcelada[];
   /** Antecipações simuladas: o que entraria na fatura aberta. */
   antecipacoes: { chave: string; nome: string; valor: number; desconto: number | null }[];
+  /** Pagamento simulado da fatura aberta (já limitado ao que ela mostra); null sem simulação. */
+  pagamentoFatura: number | null;
+  /** Saldo da conta depois do pagamento simulado; null sem simulação. */
+  saldoDepois: number | null;
   apelidos: Apelido[];
 }
 
@@ -95,9 +100,12 @@ export function montarPainel(db: Db, agora: Date): Painel {
     const c = compras.find((x) => x.chave === a.chave);
     return c ? [{ chave: a.chave, nome: c.nome, valor: c.total - (a.desconto ?? 0), desconto: a.desconto }] : [];
   });
-  const proximas = proximasFaturas(txs, sims, faturas, dias, hoje, antecipacoesSim);
+  const pagamentoSim = lerPagamentoFaturaSim(db);
+  const proximas = proximasFaturas(txs, sims, faturas, dias, hoje, antecipacoesSim, pagamentoSim);
+  // Vale só para a aberta em que foi simulado; depois que ela fecha, some.
+  const pagamentoFatura = pagamentoSim && pagamentoSim.mes === proximas.lista[0].mes ? proximas.lista[0].pagoAgora : null;
   // A primeira das próximas é a aberta, já com o que foi pago adiantado.
-  const { simulado: _s, simulacoes: _ss, antecipacao: _an, acimaDoNormal: _a, ...aberta } = proximas.lista[0];
+  const { simulado: _s, simulacoes: _ss, antecipacao: _an, pagoAgora: _p, acimaDoNormal: _a, ...aberta } = proximas.lista[0];
   const cdm = contasDoMes(ctx);
   const ultima = ultimaFatura(faturas, txs, hoje);
   const fechadaPendente = ultima && !ultima.paga ? { vence: ultima.vence, total: ultima.total } : null;
@@ -145,6 +153,8 @@ export function montarPainel(db: Db, agora: Date): Painel {
     simulacoes: sims,
     compras,
     antecipacoes,
+    pagamentoFatura,
+    saldoDepois: pagamentoFatura === null ? null : saldo - pagamentoFatura,
     apelidos,
   };
 }

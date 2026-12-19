@@ -178,3 +178,31 @@ describe("simular antecipação", () => {
     expect(r.lista.every((f) => f.antecipacao === 0)).toBe(true);
   });
 });
+
+describe("simular pagamento da fatura aberta", () => {
+  const hoje = "2026-12-19";
+  const fechadas: FaturaRow[] = [{ id: "a", vence: "2026-12-10", fecha: "2026-12-03", total: 0 }];
+  const ml = (data: string, n: number) => tx({ data, valor: 14417, descricao: "Mercadolivre*Mercadol", parcelaAtual: n, parcelaTotal: 12 });
+  const txs = [tx({ data: "2026-12-05", valor: 30000 }), ml("2026-12-30", 3), ml("2027-01-30", 4), ml("2027-02-28", 5)];
+  const chaveMl = "mercadolivre*mercadol|14417|12";
+
+  it("abate o valor da aberta e não mexe nas seguintes", () => {
+    const sem = proximasFaturas(txs, [], fechadas, dias, hoje);
+    const r = proximasFaturas(txs, [], fechadas, dias, hoje, [], { valor: 10000, mes: "2027-01" });
+    expect(r.lista[0].pagoAgora).toBe(10000);
+    expect(r.lista[0].total).toBe(sem.lista[0].total);
+    expect(r.lista.slice(1).every((f) => f.pagoAgora === 0)).toBe(true);
+    expect(r.lista.slice(1).map((f) => f.total)).toEqual(sem.lista.slice(1).map((f) => f.total));
+  });
+
+  it("paga a aberta inteira, inclusive a antecipação simulada", () => {
+    const r = proximasFaturas(txs, [], fechadas, dias, hoje, [{ chave: chaveMl, desconto: null }], { valor: 99999999, mes: "2027-01" });
+    const f = r.lista[0];
+    expect(f.pagoAgora).toBe(f.total + f.simulado + f.antecipacao);
+  });
+
+  it("pagamento de fatura que já fechou é ignorado", () => {
+    const r = proximasFaturas(txs, [], fechadas, dias, hoje, [], { valor: 10000, mes: "2026-12" });
+    expect(r.lista[0].pagoAgora).toBe(0);
+  });
+});

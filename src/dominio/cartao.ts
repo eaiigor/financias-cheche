@@ -25,7 +25,15 @@ export interface ProximaFatura extends FaturaCalc {
   simulacoes: { id: number; valor: number }[];
   /** Antecipação simulada: + na aberta (o que entra nela), − nas seguintes (parcelas que saem). */
   antecipacao: number;
+  /** Pagamento simulado agora com o saldo da conta (só na aberta). */
+  pagoAgora: number;
   acimaDoNormal: boolean;
+}
+
+/** Pagamento simulado da fatura aberta; `mes` = mês em que ela vence (vale só para ela). */
+export interface PagamentoSim {
+  valor: number;
+  mes: string;
 }
 
 /** Compra parcelada com parcelas que ainda vão cair depois da fatura aberta. */
@@ -169,6 +177,7 @@ export function proximasFaturas(
   dias: DiasCartao,
   hoje: string,
   antecipacoes: AntecipacaoSim[] = [],
+  pagamento: PagamentoSim | null = null,
 ): { lista: ProximaFatura[]; tipica: number; ultimas: { vence: string; total: number }[] } {
   const ultimas = [...faturas]
     .sort((a, b) => (a.vence < b.vence ? 1 : -1))
@@ -199,8 +208,17 @@ export function proximasFaturas(
     const simulacoes = sims.map((s) => ({ id: s.id, valor: parcelaSimulada(s, i) })).filter((x) => x.valor > 0);
     const simulado = simulacoes.reduce((s, x) => s + x.valor, 0);
     const ant = antecipacao[i];
-    const mexeu = simulado > 0 || ant > 0;
-    return { ...f, simulado, simulacoes, antecipacao: ant, acimaDoNormal: mexeu && tipica > 0 && f.total + simulado + ant > tipica };
+    // O pagamento abate só a aberta e não passa do que ela mostra.
+    const pago = i === 0 && pagamento && pagamento.mes === f.mes ? Math.min(pagamento.valor, Math.max(0, f.total + simulado + ant)) : 0;
+    const mexeu = simulado > 0 || ant > 0 || pago > 0;
+    return {
+      ...f,
+      simulado,
+      simulacoes,
+      antecipacao: ant,
+      pagoAgora: pago,
+      acimaDoNormal: mexeu && tipica > 0 && f.total + simulado + ant - pago > tipica,
+    };
   });
   return { lista, tipica, ultimas };
 }

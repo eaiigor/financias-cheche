@@ -6,10 +6,11 @@ import {
   listarFaturas,
   listarTransacoes,
   salvarAntecipacaoSim,
+  salvarPagamentoFaturaSim,
   salvarApelido,
   ultimaSyncOk,
 } from "@/db/repositorio";
-import { comprasParceladas, diasDoCartao, inicioDasProximas, lerValorSimulacao } from "@/dominio/cartao";
+import { comprasParceladas, diasDoCartao, inicioDasProximas, lerValorSimulacao, mesDaFaturaAberta } from "@/dominio/cartao";
 import { apelidoDe, CATEGORIAS, CHAVE_MINIMA, categoriaDe, chaveDe, nomeDe } from "@/dominio/regras";
 import type { Categoria, Marca } from "@/dominio/tipos";
 import type { FontePluggy } from "@/pluggy/fonte";
@@ -102,4 +103,11 @@ export function fazerSimularAntecipacao(db: Db, e: { chaves: string[]; valorComD
     }
     salvarAntecipacaoSim(db, { chave: c!.chave, desconto: parte });
   });
+}
+
+/** Simula pagar agora, com o saldo da conta, um valor da fatura aberta. Vale só para ela. */
+export function fazerSimularPagamentoFatura(db: Db, e: { valor: string }, hoje: string): void {
+  const valor = lerValorSimulacao(String(e.valor ?? ""));
+  if (valor <= 0) throw new Error("Valor inválido");
+  salvarPagamentoFaturaSim(db, { valor, mes: mesDaFaturaAberta(hoje, diasDoCartao(listarFaturas(db))) });
 }

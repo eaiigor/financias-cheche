@@ -104,6 +104,11 @@ main{overflow-x:clip}
 .btn-sim.ant{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,var(--card))}
 .sim-chip.ant{background:color-mix(in srgb,var(--ok) 14%,var(--card))}.sim-chip.ant i{background:var(--ok)}
 .ant-txt{color:var(--ok);font-weight:600}
+.sim-chip.mes{background:var(--ac-s)}.sim-chip.mes i{background:var(--ac)}
+.mes-txt{color:var(--ac);font-weight:600}
+.saldo-sim{padding:4px 0 8px;font-size:14px;border-bottom:1px solid var(--lin);margin-bottom:4px}
+.btn-pagar{display:block;width:100%;margin:10px 0 4px;border:1.5px dashed var(--ac);background:var(--ac-s);color:var(--tx);border-radius:12px;padding:9px 12px;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.btn-pagar:hover{filter:brightness(.97)}
 .pilha i.ant{background:repeating-linear-gradient(45deg,var(--ok) 0 5px,color-mix(in srgb,var(--ok) 55%,#fff) 5px 10px)}
 .compras-ant{display:flex;flex-direction:column;gap:6px;max-height:240px;overflow-y:auto;margin-bottom:12px}
 .compra-ant{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;border:1px solid var(--lin);background:var(--card);color:var(--tx);border-radius:12px;padding:10px 12px;cursor:pointer;font:inherit;font-size:14px}

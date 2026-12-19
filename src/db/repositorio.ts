@@ -161,3 +161,24 @@ export function salvarAntecipacaoSim(db: Db, a: { chave: string; desconto: numbe
 export function removerAntecipacaoSim(db: Db, chave: string): void {
   gravarAntecipacoesSim(db, listarAntecipacoesSim(db).filter((x) => x.chave !== chave));
 }
+
+// Pagamento simulado da fatura aberta (só para ver o saldo; não mexe em nada de verdade)
+
+const CHAVE_PAGAMENTO_FATURA = "pagamentoFaturaSimulado";
+
+export function lerPagamentoFaturaSim(db: Db): { valor: number; mes: string } | null {
+  const v = db.select().from(s.config).where(eq(s.config.chave, CHAVE_PAGAMENTO_FATURA)).get()?.valor;
+  return v ? JSON.parse(v) : null;
+}
+
+export function salvarPagamentoFaturaSim(db: Db, p: { valor: number; mes: string }): void {
+  const valor = JSON.stringify(p);
+  db.insert(s.config)
+    .values({ chave: CHAVE_PAGAMENTO_FATURA, valor })
+    .onConflictDoUpdate({ target: s.config.chave, set: { valor } })
+    .run();
+}
+
+export function removerPagamentoFaturaSim(db: Db): void {
+  db.delete(s.config).where(eq(s.config.chave, CHAVE_PAGAMENTO_FATURA)).run();
+}

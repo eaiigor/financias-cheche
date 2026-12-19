@@ -1,8 +1,8 @@
 import { abrirDb } from "@/db/cliente";
 import * as s from "@/db/schema";
-import { listarAntecipacoesSim, listarApelidos, listarMarcas, listarSimulacoes, registrarSync, ultimaSync } from "@/db/repositorio";
+import { lerPagamentoFaturaSim, listarAntecipacoesSim, removerPagamentoFaturaSim, listarApelidos, listarMarcas, listarSimulacoes, registrarSync, ultimaSync } from "@/db/repositorio";
 import type { FontePluggy } from "@/pluggy/fonte";
-import { fazerAtualizar, fazerCriarSimulacao, fazerSalvarMovimento, fazerSimularAntecipacao } from "@/servidor/operacoes";
+import { fazerAtualizar, fazerCriarSimulacao, fazerSalvarMovimento, fazerSimularAntecipacao, fazerSimularPagamentoFatura } from "@/servidor/operacoes";
 import { inserirTransacoes } from "../ajuda/db";
 
 function fonte(atrasoMs = 0): { fonte: FontePluggy; chamadas: () => number } {
@@ -161,5 +161,32 @@ describe("fazerSimularAntecipacao", () => {
     expect(() => fazerSimularAntecipacao(comCompras(), { chaves: [], valorComDesconto: "" }, hoje)).toThrow();
     expect(() => fazerSimularAntecipacao(comCompras(), { chaves: ["nada|1|2"], valorComDesconto: "" }, hoje)).toThrow();
     expect(() => fazerSimularAntecipacao(comCompras(), { chaves: [chave], valorComDesconto: "300,00" }, hoje)).toThrow();
+  });
+});
+
+describe("fazerSimularPagamentoFatura", () => {
+  it("salva o valor com o mês da fatura aberta", () => {
+    const db = abrirDb(":memory:");
+    fazerSimularPagamentoFatura(db, { valor: "1.234,56" }, "2026-12-19");
+    expect(lerPagamentoFaturaSim(db)).toEqual({ valor: 123456, mes: "2027-01" });
+  });
+
+  it("salvar de novo troca o anterior", () => {
+    const db = abrirDb(":memory:");
+    fazerSimularPagamentoFatura(db, { valor: "100" }, "2026-12-19");
+    fazerSimularPagamentoFatura(db, { valor: "200" }, "2026-12-19");
+    expect(lerPagamentoFaturaSim(db)).toEqual({ valor: 20000, mes: "2027-01" });
+  });
+
+  it("rejeita valor inválido", () => {
+    expect(() => fazerSimularPagamentoFatura(abrirDb(":memory:"), { valor: "" }, "2026-12-19")).toThrow("Valor inválido");
+    expect(() => fazerSimularPagamentoFatura(abrirDb(":memory:"), { valor: "abc" }, "2026-12-19")).toThrow("Valor inválido");
+  });
+
+  it("remove", () => {
+    const db = abrirDb(":memory:");
+    fazerSimularPagamentoFatura(db, { valor: "100" }, "2026-12-19");
+    removerPagamentoFaturaSim(db);
+    expect(lerPagamentoFaturaSim(db)).toBeNull();
   });
 });
