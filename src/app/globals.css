@@ -16,6 +16,9 @@ main{max-width:440px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 2
 .bancos{display:flex;flex-wrap:wrap;gap:6px}
 .banco{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:var(--card);border:1px solid var(--lin);font-size:12px;color:var(--mut);white-space:nowrap;font-variant-numeric:tabular-nums}
 .banco b{font-weight:600;color:var(--tx)}
+a.banco{text-decoration:none;transition:border-color .15s,background .15s}
+a.banco:hover{border-color:var(--ac);background:var(--ac-s)}
+a.banco.velho:hover{border-color:var(--lj)}
 .banco i{width:7px;height:7px;border-radius:50%;background:#1fa971;flex:none}
 .banco.velho i{background:var(--lj)}
 .banco.velho{border-color:var(--lj-s)}

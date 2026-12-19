@@ -73,6 +73,7 @@ export function Cabecalho({
   hoje,
   atualizadoEm,
   bancos,
+  linkBancos = true,
   atualizando,
   onAtualizar,
 }: {
@@ -80,6 +81,7 @@ export function Cabecalho({
   hoje: string;
   atualizadoEm: string | null;
   bancos: { banco: string; em: string }[];
+  linkBancos?: boolean;
   atualizando: boolean;
   onAtualizar: () => void;
 }) {
@@ -92,7 +94,7 @@ export function Cabecalho({
       </div>
       <div className="cab-acoes">
         {bancos.length > 0 ? (
-          <Bancos bancos={bancos} />
+          <Bancos bancos={bancos} comLink={linkBancos} />
         ) : (
           <span className="mut peq" suppressHydrationWarning>
             {atualizando ? "atualizando…" : atualizadoEm ? `atualizado ${haQuanto(atualizadoEm)}` : "ainda não sincronizado"}

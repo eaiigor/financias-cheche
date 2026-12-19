@@ -81,8 +81,8 @@ export function App({ painelInicial, demo = false }: { painelInicial: Painel; de
             </a>
           </div>
         )}
-        <Cabecalho aba={aba} hoje={painel.hoje} atualizadoEm={painel.atualizadoEm} bancos={painel.bancos} atualizando={atualizando} onAtualizar={atualizarAgora} />
-        <Topo titulo={TITULOS[aba]} atualizadoEm={painel.atualizadoEm} bancos={painel.bancos} atualizando={atualizando} onAtualizar={atualizarAgora} />
+        <Cabecalho aba={aba} hoje={painel.hoje} atualizadoEm={painel.atualizadoEm} bancos={painel.bancos} linkBancos={!demo} atualizando={atualizando} onAtualizar={atualizarAgora} />
+        <Topo titulo={TITULOS[aba]} atualizadoEm={painel.atualizadoEm} bancos={painel.bancos} linkBancos={!demo} atualizando={atualizando} onAtualizar={atualizarAgora} />
         <Carrossel indice={ORDEM_ABAS.indexOf(aba)} onIndice={(i) => setAba(ORDEM_ABAS[i])}>
           {[
             <Hoje key="hoje" painel={painel} />,

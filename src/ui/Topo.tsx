@@ -9,12 +9,14 @@ export function Topo({
   titulo,
   atualizadoEm,
   bancos,
+  linkBancos = true,
   atualizando,
   onAtualizar,
 }: {
   titulo: string;
   atualizadoEm: string | null;
   bancos: { banco: string; em: string }[];
+  linkBancos?: boolean;
   atualizando: boolean;
   onAtualizar: () => void;
 }) {
@@ -45,7 +47,7 @@ export function Topo({
         </button>
       </div>
     </div>
-    <Bancos bancos={bancos} className="bancos-cel" />
+    <Bancos bancos={bancos} comLink={linkBancos} className="bancos-cel" />
     </>
   );
 }
