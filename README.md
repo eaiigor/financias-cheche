@@ -34,7 +34,7 @@ Então fiz um app que busca as informações direto do banco, sozinho, e me most
   <img src="docs/imagens/pc-gastos.png" alt="Tela Gastos no computador" width="80%">
 </p>
 
-**Meses.** As próximas faturas do cartão, já com as parcelas que vão cair. Tem um botão para simular uma compra parcelada antes de fazer, o que ajuda muito a decidir se dá para parcelar agora ou se é melhor esperar.
+**Meses.** As próximas faturas do cartão, já com as parcelas que vão cair. Tem um botão para simular uma compra parcelada antes de fazer, o que ajuda muito a decidir se dá para parcelar agora ou se é melhor esperar. Outro botão simula antecipar parcelas: dá para escolher uma ou mais compras e ver quanto entra na fatura aberta e quanto alivia as próximas.
 
 Ele também compara o mês atual com o que eu costumo gastar e avisa quando passo do normal.
 
@@ -43,10 +43,10 @@ No celular ele funciona como um app instalado, e as abas trocam arrastando para 
 ## Como funciona
 
 ```
-Itaú e Nubank  →  Open Finance (Meu Pluggy)  →  app no meu PC  →  celular
+Itaú e Nubank  →  Open Finance (Pluggy)  →  app no meu PC  →  celular
 ```
 
-1. Os bancos compartilham os dados pelo **Open Finance**, através do [Meu Pluggy](https://meu.pluggy.ai). É só leitura: o app consegue ver, mas nunca movimenta dinheiro.
+1. Os bancos compartilham os dados pelo **Open Finance**, através do [Pluggy Passport](https://passport.pluggy.ai) (antigo Meu Pluggy). É só leitura: o app consegue ver, mas nunca movimenta dinheiro.
 2. O app roda no meu computador e guarda tudo num banco **SQLite** local.
 3. No celular eu abro como app. Fora de casa, acesso pelo [Tailscale](https://tailscale.com), sem deixar nada exposto na internet.
 
